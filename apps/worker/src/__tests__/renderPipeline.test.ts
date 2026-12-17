@@ -1,3 +1,6 @@
+import { rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { StyleConfig, TranscriptWord } from "@cuplikin/shared";
 import { generateClipAssSubtitle } from "../ffmpeg/assGenerator.js";
@@ -5,6 +8,7 @@ import {
   buildRenderClipArgs,
   buildRenderClipFilterComplex
 } from "../ffmpeg/renderCommand.js";
+import { createRenderWorkDir } from "../pipelines/renderClip.js";
 
 const baseStyle: StyleConfig = {
   subtitleStyle: "karaoke_2_line",
@@ -106,5 +110,15 @@ describe("Fase 3 ASS & FFmpeg Render Pipeline", () => {
     });
     expect(podcast.effectiveFraming).toBe("podcast_2_person");
     expect(podcast.filterComplex).toContain("vstack=inputs=2");
+  });
+
+  it("creates render work directory inside SHARED_MEDIA_DIR for face-service sharing", async () => {
+    const customShared = path.join(os.tmpdir(), "cuplikin-shared-test");
+    const created = await createRenderWorkDir(customShared);
+    try {
+      expect(created.startsWith(customShared)).toBe(true);
+    } finally {
+      await rm(customShared, { recursive: true, force: true });
+    }
   });
 });

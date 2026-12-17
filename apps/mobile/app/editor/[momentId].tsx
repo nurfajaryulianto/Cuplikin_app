@@ -12,7 +12,7 @@ import {
   TextInput,
   View
 } from "react-native";
-import type { FramingMode, TranscriptWord } from "@cuplikin/shared";
+import type { FramingMode, StyleConfig, TranscriptWord } from "@cuplikin/shared";
 import { apiRequest } from "../../lib/api";
 
 interface PreviewPayload {
@@ -25,6 +25,18 @@ interface PreviewPayload {
     headline: string;
   } | null;
   words: TranscriptWord[];
+}
+
+interface StyleItem {
+  id: string;
+  name: string;
+  config: StyleConfig;
+}
+
+interface ProfileItem {
+  id: string;
+  defaultStyleId: string | null;
+  brandKit: { watermark?: string; defaultSource?: string };
 }
 
 const FRAMING_OPTIONS: Array<{ id: FramingMode; label: string }> = [
@@ -48,9 +60,11 @@ export default function ClipEditorScreen() {
   const [endSec, setEndSec] = useState("30");
   const [subtitleText, setSubtitleText] = useState("");
   const [framing, setFraming] = useState<FramingMode>("face_follow");
+  const [selectedStyleId, setSelectedStyleId] = useState<string | null>(null);
   const [watermarkText, setWatermarkText] = useState("");
   const [sourceChannelText, setSourceChannelText] = useState("");
   const [showSafeZone, setShowSafeZone] = useState(true);
+  const [playbackSec, setPlaybackSec] = useState(0);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const previewQuery = useQuery({
@@ -61,6 +75,26 @@ export default function ClipEditorScreen() {
         method: "POST",
         body: JSON.stringify({ momentId })
       })
+  });
+
+  const stylesQuery = useQuery({
+    queryKey: ["styles"],
+    queryFn: () => apiRequest<{ styles: StyleItem[] }>("/styles")
+  });
+
+  const projectQuery = useQuery({
+    queryKey: ["project-editor-meta", projectId],
+    enabled: Boolean(projectId),
+    queryFn: () =>
+      apiRequest<{ project: { profileId: string | null } }>(
+        `/projects/${projectId}`
+      )
+  });
+
+  const profilesQuery = useQuery({
+    queryKey: ["profiles"],
+    enabled: Boolean(projectQuery.data?.project.profileId),
+    queryFn: () => apiRequest<{ profiles: ProfileItem[] }>("/profiles")
   });
 
   useEffect(() => {
@@ -76,9 +110,41 @@ export default function ClipEditorScreen() {
     }
   }, [previewQuery.data]);
 
+  // Apply Brand Kit defaults from project profile when loaded
+  useEffect(() => {
+    const profileId = projectQuery.data?.project.profileId;
+    if (!profileId || !profilesQuery.data?.profiles) return;
+    const matched = profilesQuery.data.profiles.find((p) => p.id === profileId);
+    if (!matched) return;
+    if (!watermarkText && matched.brandKit.watermark) {
+      setWatermarkText(matched.brandKit.watermark);
+    }
+    if (!sourceChannelText && matched.brandKit.defaultSource) {
+      setSourceChannelText(matched.brandKit.defaultSource);
+    }
+    if (!selectedStyleId && matched.defaultStyleId) {
+      setSelectedStyleId(matched.defaultStyleId);
+    }
+  }, [
+    projectQuery.data?.project.profileId,
+    profilesQuery.data?.profiles,
+    watermarkText,
+    sourceChannelText,
+    selectedStyleId
+  ]);
+
   const player = useVideoPlayer(previewQuery.data?.proxyUrl ?? null, (p) => {
     p.loop = true;
   });
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (typeof player.currentTime === "number") {
+        setPlaybackSec(player.currentTime);
+      }
+    }, 150);
+    return () => clearInterval(timer);
+  }, [player]);
 
   const saveSubtitleMutation = useMutation({
     mutationFn: () =>
@@ -108,21 +174,33 @@ export default function ClipEditorScreen() {
           headline: headline.trim()
         })
       });
-      return apiRequest(`/projects/${projectId}/render`, {
-        method: "POST",
-        body: JSON.stringify({
-          momentIds: [momentId],
-          framing,
-          watermarkText: watermarkText.trim() || undefined,
-          sourceChannelText: sourceChannelText.trim() || undefined
-        })
-      });
+      return apiRequest<{ jobs: Array<{ id: string }> }>(
+        `/projects/${projectId}/render`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            momentIds: [momentId],
+            styleId: selectedStyleId ?? undefined,
+            framing,
+            watermarkText: watermarkText.trim() || undefined,
+            sourceChannelText: sourceChannelText.trim() || undefined
+          })
+        }
+      );
     },
-    onSuccess: () => {
-      router.replace({
-        pathname: "/clips/[projectId]",
-        params: { projectId }
-      });
+    onSuccess: (res) => {
+      const firstJobId = res.jobs[0]?.id;
+      if (firstJobId) {
+        router.replace({
+          pathname: "/jobs/[jobId]",
+          params: { jobId: firstJobId }
+        });
+      } else {
+        router.replace({
+          pathname: "/clips/[projectId]",
+          params: { projectId }
+        });
+      }
     },
     onError: (err) => {
       setFeedback(
@@ -139,6 +217,18 @@ export default function ClipEditorScreen() {
     );
   }
 
+  const words = previewQuery.data?.words ?? [];
+  const activeStyle = (stylesQuery.data?.styles ?? []).find(
+    (s) => s.id === selectedStyleId
+  )?.config;
+  const highlightColor = activeStyle?.highlightColor ?? "#FACC15";
+
+  const activeWordIdx = words.findIndex(
+    (w) => playbackSec >= w.start && playbackSec <= w.end
+  );
+  const windowStart = Math.max(0, activeWordIdx >= 0 ? activeWordIdx - 2 : 0);
+  const visibleWords = words.slice(windowStart, windowStart + 6);
+
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={styles.previewBox}>
@@ -150,7 +240,7 @@ export default function ClipEditorScreen() {
             nativeControls
           />
         ) : (
-          <Text style={styles.noProxy}>Proxy 360p sedang disiapkan...</Text>
+          <Text style={styles.noProxy}>Proxy 360p belum tersedia</Text>
         )}
 
         <View pointerEvents="none" style={styles.overlayLayer}>
@@ -160,7 +250,22 @@ export default function ClipEditorScreen() {
           {headline ? (
             <Text style={styles.headlineOverlay}>{headline}</Text>
           ) : null}
-          {subtitleText ? (
+          {visibleWords.length > 0 ? (
+            <Text style={styles.subtitleOverlay}>
+              {visibleWords.map((w, idx) => {
+                const isActive = windowStart + idx === activeWordIdx;
+                return (
+                  <Text
+                    key={`${w.start}-${idx}`}
+                    style={isActive ? { color: highlightColor } : undefined}
+                  >
+                    {idx > 0 ? " " : ""}
+                    {w.word}
+                  </Text>
+                );
+              })}
+            </Text>
+          ) : subtitleText ? (
             <Text style={styles.subtitleOverlay} numberOfLines={2}>
               {subtitleText}
             </Text>
@@ -200,6 +305,22 @@ export default function ClipEditorScreen() {
             onChangeText={setEndSec}
           />
         </View>
+      </View>
+
+      <Text style={styles.label}>Gaya Subtitle</Text>
+      <View style={styles.chips}>
+        {(stylesQuery.data?.styles ?? []).map((st) => (
+          <Pressable
+            key={st.id}
+            style={[
+              styles.chip,
+              selectedStyleId === st.id && styles.chipActive
+            ]}
+            onPress={() => setSelectedStyleId(st.id)}
+          >
+            <Text style={styles.chipText}>{st.name}</Text>
+          </Pressable>
+        ))}
       </View>
 
       <Text style={styles.label}>Koreksi Teks Subtitle</Text>
@@ -305,7 +426,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: "700",
     textAlign: "center",
     marginBottom: 38

@@ -140,9 +140,10 @@ export async function buildApp(overrides: AppDeps = {}): Promise<FastifyInstance
   await registerProfileRoutes(app, { env, repos });
   await registerBriefRoutes(app, { env, repos, storage, briefAi });
 
-  if (!overrides.queue) {
+  if (!overrides.queue || !overrides.waOtp) {
     app.addHook("onClose", async () => {
-      await queue.close();
+      if (!overrides.queue) await queue.close();
+      if (!overrides.waOtp && waOtp?.close) await waOtp.close();
     });
   }
 

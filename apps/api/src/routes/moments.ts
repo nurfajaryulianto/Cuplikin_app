@@ -80,7 +80,8 @@ export async function registerMomentRoutes(
         projectId: project.id,
         type: "analyze_moments",
         status: "queued",
-        progress: 0
+        progress: 0,
+        payload: parsed.data
       });
 
       await queue.enqueueAiPipeline({

@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "expo-router";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -28,6 +29,16 @@ export default function LoginScreen() {
   const [otpSent, setOtpSent] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const authConfigQuery = useQuery({
+    queryKey: ["auth-config"],
+    queryFn: () =>
+      apiRequest<{ googleSignInEnabled: boolean; waOtpEnabled: boolean }>(
+        "/auth/config",
+        { skipAuth: true }
+      )
+  });
+  const waOtpEnabled = authConfigQuery.data?.waOtpEnabled ?? false;
 
   const { control, handleSubmit } = useForm<LoginForm>({
     defaultValues: { email: "", password: "" }
@@ -104,20 +115,22 @@ export default function LoginScreen() {
     <View style={styles.container}>
       <Text style={styles.title}>{t("loginTitle", locale)}</Text>
 
-      <View style={styles.tabRow}>
-        <Pressable
-          style={[styles.tabBtn, authTab === "email" && styles.tabActive]}
-          onPress={() => setAuthTab("email")}
-        >
-          <Text style={styles.tabText}>Email</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.tabBtn, authTab === "whatsapp" && styles.tabActive]}
-          onPress={() => setAuthTab("whatsapp")}
-        >
-          <Text style={styles.tabText}>WhatsApp OTP</Text>
-        </Pressable>
-      </View>
+      {waOtpEnabled ? (
+        <View style={styles.tabRow}>
+          <Pressable
+            style={[styles.tabBtn, authTab === "email" && styles.tabActive]}
+            onPress={() => setAuthTab("email")}
+          >
+            <Text style={styles.tabText}>Email</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.tabBtn, authTab === "whatsapp" && styles.tabActive]}
+            onPress={() => setAuthTab("whatsapp")}
+          >
+            <Text style={styles.tabText}>WhatsApp OTP</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 

@@ -44,5 +44,14 @@ describe("Database initial migration SQL", () => {
       "utf8"
     );
     expect(ytMigration).toContain("youtube_analysis");
+
+    const jobPayloadMigration = await readFile(
+      path.resolve(
+        __dirname,
+        "../../../../infra/db/migrations/004_job_payload.sql"
+      ),
+      "utf8"
+    );
+    expect(jobPayloadMigration).toContain("payload JSONB");
   });
 });

@@ -132,8 +132,17 @@ const isEntrypoint =
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isEntrypoint) {
-  startWorkers().catch((err) => {
-    console.error("Worker gagal dijalankan:", err);
-    process.exitCode = 1;
-  });
+  startWorkers()
+    .then((runtime) => {
+      const shutdown = async () => {
+        await runtime.close();
+        process.exit(0);
+      };
+      process.on("SIGINT", () => void shutdown());
+      process.on("SIGTERM", () => void shutdown());
+    })
+    .catch((err) => {
+      console.error("Worker gagal dijalankan:", err);
+      process.exitCode = 1;
+    });
 }

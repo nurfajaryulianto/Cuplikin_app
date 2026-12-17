@@ -145,11 +145,13 @@ export async function registerProjectRoutes(
         durationSec: parsed.data.durationSec ?? project.durationSec
       });
 
+      const jobPayload = { preserveMoments: true };
       const job = await repos.jobs.create({
         projectId: project.id,
         type: "ingest",
         status: "queued",
-        progress: 5
+        progress: 5,
+        payload: jobPayload
       });
 
       await queue.enqueueAiPipeline({
@@ -157,7 +159,7 @@ export async function registerProjectRoutes(
         projectId: project.id,
         userId,
         type: "ingest",
-        data: { preserveMoments: true }
+        data: jobPayload
       });
 
       return reply.send({
@@ -220,11 +222,16 @@ export async function registerProjectRoutes(
       textVersion: CONSENT_TEXT_VERSION
     });
 
+    const driveJobPayload = {
+      driveFileId: driveMeta.fileId,
+      mimeType: driveMeta.mimeType
+    };
     const job = await repos.jobs.create({
       projectId: project.id,
       type: "ingest",
       status: "queued",
-      progress: 0
+      progress: 0,
+      payload: driveJobPayload
     });
 
     await queue.enqueueAiPipeline({
@@ -232,7 +239,7 @@ export async function registerProjectRoutes(
       projectId: project.id,
       userId,
       type: "ingest",
-      data: { driveFileId: driveMeta.fileId, mimeType: driveMeta.mimeType }
+      data: driveJobPayload
     });
 
     return reply.code(201).send({
@@ -309,11 +316,17 @@ export async function registerProjectRoutes(
         textVersion: CONSENT_TEXT_VERSION
       });
 
+      const ytJobPayload = {
+        minDurationSec: parsed.data.minDurationSec,
+        maxDurationSec: parsed.data.maxDurationSec,
+        targetCount: parsed.data.targetCount
+      };
       const job = await repos.jobs.create({
         projectId: project.id,
         type: "analyze_moments",
         status: "queued",
-        progress: 5
+        progress: 5,
+        payload: ytJobPayload
       });
 
       await queue.enqueueAiPipeline({
@@ -321,11 +334,7 @@ export async function registerProjectRoutes(
         projectId: project.id,
         userId,
         type: "analyze_moments",
-        data: {
-          minDurationSec: parsed.data.minDurationSec,
-          maxDurationSec: parsed.data.maxDurationSec,
-          targetCount: parsed.data.targetCount
-        }
+        data: ytJobPayload
       });
 
       return reply.code(201).send({
@@ -417,11 +426,17 @@ export async function registerProjectRoutes(
         status: "transcribing"
       });
 
+      const attachPayload = {
+        driveFileId: driveMeta.fileId,
+        mimeType: driveMeta.mimeType,
+        preserveMoments: true
+      };
       const job = await repos.jobs.create({
         projectId: project.id,
         type: "ingest",
         status: "queued",
-        progress: 0
+        progress: 0,
+        payload: attachPayload
       });
 
       await queue.enqueueAiPipeline({
@@ -429,11 +444,7 @@ export async function registerProjectRoutes(
         projectId: project.id,
         userId,
         type: "ingest",
-        data: {
-          driveFileId: driveMeta.fileId,
-          mimeType: driveMeta.mimeType,
-          preserveMoments: true
-        }
+        data: attachPayload
       });
 
       return reply.send({

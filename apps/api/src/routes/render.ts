@@ -231,29 +231,31 @@ export async function registerRenderRoutes(
           framing: parsed.data.framing,
           expiresAt: project.expiresAt
         });
+        const renderPayload = {
+          clipId: clip.id,
+          momentId: moment.id,
+          startSec: moment.startSec,
+          endSec: moment.endSec,
+          headline: moment.headline,
+          framing: parsed.data.framing,
+          style: styleConfig,
+          watermarkText,
+          sourceChannelText,
+          watermarkPosition: parsed.data.watermarkPosition
+        };
         const job = await repos.jobs.create({
           projectId: project.id,
           type: "render_clip",
           status: "queued",
-          progress: 0
+          progress: 0,
+          payload: renderPayload
         });
         await queue.enqueueVideoRender({
           jobId: job.id,
           projectId: project.id,
           userId,
           type: "render_clip",
-          data: {
-            clipId: clip.id,
-            momentId: moment.id,
-            startSec: moment.startSec,
-            endSec: moment.endSec,
-            headline: moment.headline,
-            framing: parsed.data.framing,
-            style: styleConfig,
-            watermarkText,
-            sourceChannelText,
-            watermarkPosition: parsed.data.watermarkPosition
-          }
+          data: renderPayload
         });
         createdClips.push(clip);
         createdJobs.push(job);

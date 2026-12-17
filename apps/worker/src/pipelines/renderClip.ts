@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { Storage } from "@google-cloud/storage";
@@ -91,6 +91,15 @@ async function analyzeFacesForSegment(input: {
   }
 }
 
+export async function createRenderWorkDir(sharedMediaDir: string): Promise<string> {
+  try {
+    await mkdir(sharedMediaDir, { recursive: true });
+    return await mkdtemp(path.join(sharedMediaDir, "render-"));
+  } catch {
+    return mkdtemp(path.join(os.tmpdir(), "cuplikin-render-"));
+  }
+}
+
 export async function runRenderClipJob(ctx: {
   payload: RenderClipJobPayload;
   pool: Pool;
@@ -105,7 +114,7 @@ export async function runRenderClipJob(ctx: {
     throw new Error("Sumber video proyek tidak ditemukan");
   }
 
-  const workDir = await mkdtemp(path.join(os.tmpdir(), "cuplikin-render-"));
+  const workDir = await createRenderWorkDir(env.SHARED_MEDIA_DIR);
 
   try {
     const emit = async (
@@ -130,6 +139,9 @@ export async function runRenderClipJob(ctx: {
       });
     };
 
+    await pool.query(`UPDATE clips SET status = 'rendering' WHERE id = $1`, [
+      payload.data.clipId
+    ]);
     await emit("active", 15, "Menyiapkan video sumber untuk render");
     const sourcePath = path.join(workDir, "source.mp4");
     await downloadGcsFile(storage, project.sourceUri, sourcePath);
@@ -202,7 +214,16 @@ export async function runRenderClipJob(ctx: {
       [payload.data.clipId, outputUri, clipDuration]
     );
 
-    await updateProjectForWorker(pool, project.id, { status: "completed" });
+    const pendingRes = await pool.query<{ pending: number }>(
+      `SELECT COUNT(*)::int AS pending
+       FROM clips c
+       JOIN moments m ON m.id = c.moment_id
+       WHERE m.project_id = $1 AND c.status IN ('queued', 'rendering')`,
+      [project.id]
+    );
+    if ((pendingRes.rows[0]?.pending ?? 0) === 0) {
+      await updateProjectForWorker(pool, project.id, { status: "completed" });
+    }
     await emit("completed", 100, "Klip selesai dirender");
     await sendPushNotificationToUser({
       pool,

@@ -90,6 +90,7 @@ export interface JobRecord {
   errorCode: string | null;
   errorMessage: string | null;
   attempts: number;
+  payload: Record<string, unknown>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -244,6 +245,7 @@ export interface JobRepository {
     type: JobType;
     status?: JobStatus;
     progress?: number;
+    payload?: Record<string, unknown>;
   }): Promise<JobRecord>;
   findByIdForUser(jobId: string, userId: string): Promise<JobRecord | null>;
   listByProject(projectId: string): Promise<JobRecord[]>;

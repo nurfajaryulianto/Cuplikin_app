@@ -61,6 +61,10 @@ describe("Jobs, SSE Events & Push Tokens (F13)", () => {
       });
       expect(retryRes.statusCode).toBe(202);
       const retriedJobId = retryRes.json().job.id as string;
+      const retriedEnqueued = deps.enqueued.find(
+        (e) => e.jobId === retriedJobId
+      );
+      expect(retriedEnqueued?.data?.driveFileId).toBe("driveJob123");
 
       // Mark completed and read SSE endpoint
       await deps.repos!.jobs.updateProgress(retriedJobId, {

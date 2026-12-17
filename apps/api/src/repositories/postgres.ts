@@ -112,6 +112,7 @@ function mapJob(row: Record<string, unknown>): JobRecord {
     errorCode: row.error_code ? String(row.error_code) : null,
     errorMessage: row.error_message ? String(row.error_message) : null,
     attempts: Number(row.attempts),
+    payload: (row.payload ?? {}) as Record<string, unknown>,
     createdAt: new Date(String(row.created_at)),
     updatedAt: new Date(String(row.updated_at))
   };
@@ -584,10 +585,16 @@ export function createPostgresRepositories(pool: Pool): AppRepositories {
   const jobs: JobRepository = {
     async create(input) {
       const res = await pool.query(
-        `INSERT INTO jobs (project_id, type, status, progress)
-         VALUES ($1, $2, $3, $4)
+        `INSERT INTO jobs (project_id, type, status, progress, payload)
+         VALUES ($1, $2, $3, $4, $5::jsonb)
          RETURNING *`,
-        [input.projectId, input.type, input.status ?? "queued", input.progress ?? 0]
+        [
+          input.projectId,
+          input.type,
+          input.status ?? "queued",
+          input.progress ?? 0,
+          JSON.stringify(input.payload ?? {})
+        ]
       );
       return mapJob(res.rows[0]);
     },

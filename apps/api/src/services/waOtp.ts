@@ -5,6 +5,7 @@ import { hashToken } from "./crypto.js";
 export interface WaOtpService {
   sendOtp(phone: string): Promise<void>;
   verifyOtp(phone: string, otp: string): Promise<boolean>;
+  close?(): Promise<void>;
 }
 
 export class WebhookWaOtpService implements WaOtpService {
@@ -50,5 +51,9 @@ export class WebhookWaOtpService implements WaOtpService {
     }
     await this.redis.del(`cuplikin:otp:${phone}`);
     return true;
+  }
+
+  async close(): Promise<void> {
+    await this.redis.quit();
   }
 }

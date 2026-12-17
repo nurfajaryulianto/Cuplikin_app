@@ -219,6 +219,10 @@ describe("Auth & BYOK Gemini API Key", () => {
       expect(verOtp.statusCode).toBe(200);
       expect(verOtp.json().user.authProvider).toBe("whatsapp");
       expect(verOtp.json().tokens.accessToken).toBeTruthy();
+
+      const cfgRes = await app.inject({ method: "GET", url: "/auth/config" });
+      expect(cfgRes.statusCode).toBe(200);
+      expect(cfgRes.json().waOtpEnabled).toBe(true);
     } finally {
       await app.close();
     }

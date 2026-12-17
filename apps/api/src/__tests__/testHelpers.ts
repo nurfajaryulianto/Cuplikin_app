@@ -354,6 +354,7 @@ export function createInMemoryRepos(): AppRepositories {
           errorCode: null,
           errorMessage: null,
           attempts: 0,
+          payload: input.payload ?? {},
           createdAt: new Date(),
           updatedAt: new Date()
         };

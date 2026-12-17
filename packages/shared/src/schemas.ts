@@ -141,7 +141,7 @@ export const UploadInitSchema = z.object({
   title: z.string().min(1).max(200),
   mimeType: z.enum(ALLOWED_VIDEO_MIME_TYPES),
   sizeBytes: z.number().int().positive().max(LIMITS.MAX_VIDEO_SIZE_BYTES),
-  durationSec: z.number().positive().max(LIMITS.MAX_VIDEO_DURATION_SEC),
+  durationSec: z.number().positive().max(LIMITS.MAX_VIDEO_DURATION_SEC).optional(),
   language: z.string().default("id-ID"),
   profileId: z.string().uuid().optional(),
   consentAccepted: z.literal(true)
@@ -191,7 +191,7 @@ export const AttachProjectSourceSchema = z.discriminatedUnion("sourceType", [
     sourceType: z.literal("upload"),
     mimeType: z.enum(ALLOWED_VIDEO_MIME_TYPES),
     sizeBytes: z.number().int().positive().max(LIMITS.MAX_VIDEO_SIZE_BYTES),
-    durationSec: z.number().positive().max(LIMITS.MAX_VIDEO_DURATION_SEC)
+    durationSec: z.number().positive().max(LIMITS.MAX_VIDEO_DURATION_SEC).optional()
   }),
   z.object({
     sourceType: z.literal("drive"),

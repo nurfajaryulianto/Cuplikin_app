@@ -78,11 +78,13 @@ export async function selectMomentsWithGemini(
   const parts: Array<string | { fileData: { fileUri: string; mimeType: string } }> =
     [promptText];
 
+  let uploadedFileName: string | undefined;
   if (opts.proxyVideoPath && opts.durationSec < 3600) {
     const uploaded = await ai.files.upload({
       file: opts.proxyVideoPath,
       config: { mimeType: "video/mp4" }
     });
+    uploadedFileName = uploaded.name;
     if (uploaded.uri) {
       parts.unshift({
         fileData: {
@@ -94,74 +96,80 @@ export async function selectMomentsWithGemini(
   }
 
   let lastError: unknown = null;
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      const response = await Promise.race([
-        ai.models.generateContent({
-          model: opts.model,
-          contents: parts,
-          config: {
-            systemInstruction,
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                moments: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      start_sec: { type: Type.NUMBER },
-                      end_sec: { type: Type.NUMBER },
-                      headline: { type: Type.STRING },
-                      caption: { type: Type.STRING },
-                      hashtags: {
-                        type: Type.ARRAY,
-                        items: { type: Type.STRING }
+  try {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const response = await Promise.race([
+          ai.models.generateContent({
+            model: opts.model,
+            contents: parts,
+            config: {
+              systemInstruction,
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  moments: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        start_sec: { type: Type.NUMBER },
+                        end_sec: { type: Type.NUMBER },
+                        headline: { type: Type.STRING },
+                        caption: { type: Type.STRING },
+                        hashtags: {
+                          type: Type.ARRAY,
+                          items: { type: Type.STRING }
+                        },
+                        viral_score: { type: Type.NUMBER },
+                        reason: { type: Type.STRING }
                       },
-                      viral_score: { type: Type.NUMBER },
-                      reason: { type: Type.STRING }
-                    },
-                    required: [
-                      "start_sec",
-                      "end_sec",
-                      "headline",
-                      "caption",
-                      "hashtags",
-                      "viral_score",
-                      "reason"
-                    ]
+                      required: [
+                        "start_sec",
+                        "end_sec",
+                        "headline",
+                        "caption",
+                        "hashtags",
+                        "viral_score",
+                        "reason"
+                      ]
+                    }
                   }
-                }
-              },
-              required: ["moments"]
+                },
+                required: ["moments"]
+              }
             }
-          }
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(
-            () => reject(new Error("Timeout analisis Gemini 120 detik")),
-            LIMITS.GEMINI_ANALYSIS_TIMEOUT_MS
+          }),
+          new Promise<never>((_, reject) =>
+            setTimeout(
+              () => reject(new Error("Timeout analisis Gemini 120 detik")),
+              LIMITS.GEMINI_ANALYSIS_TIMEOUT_MS
+            )
           )
-        )
-      ]);
+        ]);
 
-      opts.logger?.info(
-        {
-          jobId: opts.jobId,
-          model: opts.model,
-          usage: response.usageMetadata
-        },
-        "Gemini token usage tercatat"
-      );
+        opts.logger?.info(
+          {
+            jobId: opts.jobId,
+            model: opts.model,
+            usage: response.usageMetadata
+          },
+          "Gemini token usage tercatat"
+        );
 
-      return parseGeminiMomentsJson(response.text ?? "{}");
-    } catch (err) {
-      lastError = err;
-      opts.logger?.warn(
-        { jobId: opts.jobId, attempt },
-        "Output Gemini invalid atau timeout, mencoba ulang"
-      );
+        return parseGeminiMomentsJson(response.text ?? "{}");
+      } catch (err) {
+        lastError = err;
+        opts.logger?.warn(
+          { jobId: opts.jobId, attempt },
+          "Output Gemini invalid atau timeout, mencoba ulang"
+        );
+      }
+    }
+  } finally {
+    if (uploadedFileName) {
+      await ai.files.delete({ name: uploadedFileName }).catch(() => undefined);
     }
   }
 

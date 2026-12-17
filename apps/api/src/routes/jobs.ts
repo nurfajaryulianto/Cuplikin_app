@@ -188,7 +188,8 @@ export async function registerJobRoutes(
         projectId: oldJob.projectId,
         type: oldJob.type,
         status: "queued",
-        progress: 0
+        progress: 0,
+        payload: oldJob.payload
       });
 
       if (oldJob.type === "render_clip" || oldJob.type === "generate_proxy") {
@@ -196,14 +197,16 @@ export async function registerJobRoutes(
           jobId: newJob.id,
           projectId: oldJob.projectId,
           userId,
-          type: oldJob.type
+          type: oldJob.type,
+          data: oldJob.payload
         });
       } else {
         await queue.enqueueAiPipeline({
           jobId: newJob.id,
           projectId: oldJob.projectId,
           userId,
-          type: oldJob.type
+          type: oldJob.type,
+          data: oldJob.payload
         });
       }
 

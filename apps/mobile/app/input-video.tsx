@@ -220,8 +220,7 @@ export default function InputVideoScreen() {
               body: JSON.stringify({
                 sourceType: "upload",
                 mimeType: pickedFile.mimeType,
-                sizeBytes: pickedFile.size,
-                durationSec: 1800
+                sizeBytes: pickedFile.size
               })
             }
           )
@@ -233,7 +232,6 @@ export default function InputVideoScreen() {
                 title: title.trim() || pickedFile.name,
                 mimeType: pickedFile.mimeType,
                 sizeBytes: pickedFile.size,
-                durationSec: 1800,
                 profileId: selectedProfileId ?? undefined,
                 consentAccepted: true
               })

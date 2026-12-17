@@ -85,6 +85,11 @@ export async function registerAuthRoutes(
     ? new OAuth2Client(env.GOOGLE_CLIENT_ID)
     : null;
 
+  app.get("/auth/config", async () => ({
+    googleSignInEnabled: env.FEATURE_GOOGLE_SIGNIN,
+    waOtpEnabled: env.FEATURE_WA_OTP
+  }));
+
   app.post(
     "/auth/register",
     {
