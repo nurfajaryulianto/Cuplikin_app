@@ -158,6 +158,17 @@ export default function MomentsScreen() {
                 <Text style={styles.secondaryText}>Auto Klip Ulang</Text>
               </Pressable>
             </View>
+            <Pressable
+              style={styles.secondaryBtn}
+              onPress={() =>
+                router.push({
+                  pathname: "/brief/[projectId]",
+                  params: { projectId }
+                })
+              }
+            >
+              <Text style={styles.secondaryText}>Mode Brief & Cek Kepatuhan</Text>
+            </Pressable>
           </View>
         }
         renderItem={({ item }) => (

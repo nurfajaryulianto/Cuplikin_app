@@ -148,6 +148,14 @@ export default function SettingsScreen() {
         </View>
       </View>
 
+      <Pressable style={styles.navBtn} onPress={() => router.push("/styles")}>
+        <Text style={styles.navText}>Gaya Saya & Preset Subtitle</Text>
+      </Pressable>
+
+      <Pressable style={styles.navBtn} onPress={() => router.push("/profiles")}>
+        <Text style={styles.navText}>Profil Akun / Niche (Brand Kit)</Text>
+      </Pressable>
+
       <Pressable style={styles.navBtn} onPress={() => router.push("/help")}>
         <Text style={styles.navText}>{t("helpTitle", locale)}</Text>
       </Pressable>

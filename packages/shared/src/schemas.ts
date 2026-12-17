@@ -215,3 +215,68 @@ export const TranscriptSegmentEditSchema = z
 export const PushTokenRegisterSchema = z.object({
   expoPushToken: z.string().min(10).max(255)
 });
+
+export const CreateStyleSchema = z.object({
+  name: z.string().min(2).max(60),
+  config: StyleConfigSchema
+});
+
+export const UpdateStyleSchema = z.object({
+  name: z.string().min(2).max(60).optional(),
+  config: StyleConfigSchema.optional()
+});
+
+export const BrandKitSchema = z.object({
+  watermark: z.string().max(60).optional(),
+  defaultSource: z.string().max(80).optional(),
+  primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
+  fontFamily: z.string().max(50).optional(),
+  logoUri: z.string().max(300).optional()
+});
+
+export const CreateProfileSchema = z.object({
+  name: z.string().min(2).max(80),
+  niche: z.string().min(2).max(100),
+  handles: z
+    .object({
+      tiktok: z.string().max(60).optional(),
+      instagram: z.string().max(60).optional(),
+      youtube: z.string().max(60).optional()
+    })
+    .default({}),
+  brandKit: BrandKitSchema.default({}),
+  defaultStyleId: z.string().uuid().nullable().default(null),
+  defaultHashtags: z.array(z.string().min(2)).max(15).default([])
+});
+
+export const UpdateProfileSchema = CreateProfileSchema.partial();
+
+export const BriefUploadInitSchema = z.object({
+  projectId: z.string().uuid(),
+  fileName: z.string().min(1).max(120),
+  mimeType: z.enum(["application/pdf", "image/jpeg", "image/png", "image/webp"])
+});
+
+export const CreateBriefSchema = z
+  .object({
+    projectId: z.string().uuid(),
+    rawFileUri: z.string().max(500).optional(),
+    rawText: z.string().min(10).max(15000).optional()
+  })
+  .refine((b) => Boolean(b.rawFileUri || b.rawText), {
+    message: "Unggah file brief atau tempel teks brief"
+  });
+
+export const BriefRuleCheckItemSchema = z.object({
+  rule: z.string(),
+  passed: z.boolean(),
+  detail: z.string(),
+  suggestion: z.string().nullable().default(null)
+});
+
+export const BriefCheckOutputSchema = z.object({
+  momentId: z.string(),
+  headline: z.string(),
+  allPassed: z.boolean(),
+  items: z.array(BriefRuleCheckItemSchema)
+});

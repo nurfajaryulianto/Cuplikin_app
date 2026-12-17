@@ -12,17 +12,24 @@ import {
   type GeminiKeyValidator
 } from "./services/geminiKeyValidator.js";
 import {
+  GoogleGeminiBriefService,
+  type BriefAiService
+} from "./services/geminiBrief.js";
+import {
   GoogleGeminiCopyService,
   type GeminiCopyService
 } from "./services/geminiCopy.js";
 import { BullmqQueueService, type QueueService } from "./services/queue.js";
 import { GcsStorageService, type StorageService } from "./services/storage.js";
 import { registerAuthRoutes } from "./routes/auth.js";
+import { registerBriefRoutes } from "./routes/briefs.js";
 import { registerGeminiKeyRoutes } from "./routes/geminiKey.js";
 import { registerJobRoutes } from "./routes/jobs.js";
 import { registerMomentRoutes } from "./routes/moments.js";
+import { registerProfileRoutes } from "./routes/profiles.js";
 import { registerProjectRoutes } from "./routes/projects.js";
 import { registerRenderRoutes } from "./routes/render.js";
+import { registerStyleRoutes } from "./routes/styles.js";
 
 export interface AppDeps {
   env?: ApiEnv;
@@ -31,6 +38,7 @@ export interface AppDeps {
   drive?: DriveService;
   geminiKeyValidator?: GeminiKeyValidator;
   geminiCopy?: GeminiCopyService;
+  briefAi?: BriefAiService;
   queue?: QueueService;
   googleVerifier?: (idToken: string) => Promise<{ email: string; name: string }>;
 }
@@ -48,6 +56,9 @@ export async function buildApp(overrides: AppDeps = {}): Promise<FastifyInstance
     new GoogleGeminiKeyValidator(env.GEMINI_MODEL);
   const geminiCopy =
     overrides.geminiCopy ?? new GoogleGeminiCopyService(env, repos.aiCredentials);
+  const briefAi =
+    overrides.briefAi ??
+    new GoogleGeminiBriefService(env, repos.aiCredentials, storage);
   const queue = overrides.queue ?? new BullmqQueueService(env.REDIS_URL);
 
   const app = Fastify({
@@ -107,6 +118,9 @@ export async function buildApp(overrides: AppDeps = {}): Promise<FastifyInstance
     repos,
     queue
   });
+  await registerStyleRoutes(app, { env, repos });
+  await registerProfileRoutes(app, { env, repos });
+  await registerBriefRoutes(app, { env, repos, storage, briefAi });
 
   if (!overrides.queue) {
     app.addHook("onClose", async () => {

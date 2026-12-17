@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -24,6 +25,17 @@ export default function InputVideoScreen() {
   const [sourceTab, setSourceTab] = useState<"upload" | "drive">("upload");
   const [title, setTitle] = useState("");
   const [driveUrl, setDriveUrl] = useState("");
+  const [selectedProfileId, setSelectedProfileId] = useState<string | null>(
+    null
+  );
+
+  const profilesQuery = useQuery({
+    queryKey: ["profiles"],
+    queryFn: () =>
+      apiRequest<{ profiles: Array<{ id: string; name: string; niche: string }> }>(
+        "/profiles"
+      )
+  });
   const [pickedFile, setPickedFile] = useState<{
     uri: string;
     name: string;
@@ -134,6 +146,7 @@ export default function InputVideoScreen() {
           body: JSON.stringify({
             title: title.trim() || "Proyek Drive",
             driveUrl: driveUrl.trim(),
+            profileId: selectedProfileId ?? undefined,
             consentAccepted: true
           })
         });
@@ -162,6 +175,7 @@ export default function InputVideoScreen() {
             mimeType: pickedFile.mimeType,
             sizeBytes: pickedFile.size,
             durationSec: 1800,
+            profileId: selectedProfileId ?? undefined,
             consentAccepted: true
           })
         }
@@ -198,6 +212,27 @@ export default function InputVideoScreen() {
         value={title}
         onChangeText={setTitle}
       />
+
+      {(profilesQuery.data?.profiles ?? []).length > 0 ? (
+        <View style={styles.tabRow}>
+          {(profilesQuery.data?.profiles ?? []).map((prof) => (
+            <Pressable
+              key={prof.id}
+              style={[
+                styles.tabBtn,
+                selectedProfileId === prof.id && styles.tabActive
+              ]}
+              onPress={() =>
+                setSelectedProfileId(
+                  selectedProfileId === prof.id ? null : prof.id
+                )
+              }
+            >
+              <Text style={styles.tabText}>{prof.name}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
 
       {sourceTab === "upload" ? (
         <View style={styles.box}>
