@@ -22,6 +22,10 @@ interface LoginForm {
 export default function LoginScreen() {
   const router = useRouter();
   const { deviceId, locale, setSession } = useAuthStore();
+  const [authTab, setAuthTab] = useState<"email" | "whatsapp">("email");
+  const [phone, setPhone] = useState("+628");
+  const [otp, setOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -29,7 +33,7 @@ export default function LoginScreen() {
     defaultValues: { email: "", password: "" }
   });
 
-  const onSubmit = async (values: LoginForm) => {
+  const onSubmitEmail = async (values: LoginForm) => {
     setErrorMsg(null);
     setLoading(true);
     try {
@@ -54,55 +58,157 @@ export default function LoginScreen() {
     }
   };
 
+  const handleRequestOtp = async () => {
+    setErrorMsg(null);
+    setLoading(true);
+    try {
+      await apiRequest("/auth/wa-otp/request", {
+        method: "POST",
+        skipAuth: true,
+        body: JSON.stringify({ phone: phone.trim() })
+      });
+      setOtpSent(true);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal kirim OTP.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    setErrorMsg(null);
+    setLoading(true);
+    try {
+      const res = await apiRequest<{ user: UserPublic; tokens: AuthTokens }>(
+        "/auth/wa-otp/verify",
+        {
+          method: "POST",
+          skipAuth: true,
+          body: JSON.stringify({
+            phone: phone.trim(),
+            otp: otp.trim(),
+            deviceId
+          })
+        }
+      );
+      await setSession(res.user, res.tokens);
+      router.replace("/(tabs)");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "OTP tidak valid.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <View style={styles.container}>
       <Text style={styles.title}>{t("loginTitle", locale)}</Text>
+
+      <View style={styles.tabRow}>
+        <Pressable
+          style={[styles.tabBtn, authTab === "email" && styles.tabActive]}
+          onPress={() => setAuthTab("email")}
+        >
+          <Text style={styles.tabText}>Email</Text>
+        </Pressable>
+        <Pressable
+          style={[styles.tabBtn, authTab === "whatsapp" && styles.tabActive]}
+          onPress={() => setAuthTab("whatsapp")}
+        >
+          <Text style={styles.tabText}>WhatsApp OTP</Text>
+        </Pressable>
+      </View>
+
       {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 
-      <Text style={styles.label}>{t("emailLabel", locale)}</Text>
-      <Controller
-        control={control}
-        name="email"
-        render={({ field: { onChange, value } }) => (
+      {authTab === "email" ? (
+        <>
+          <Text style={styles.label}>{t("emailLabel", locale)}</Text>
+          <Controller
+            control={control}
+            name="email"
+            render={({ field: { onChange, value } }) => (
+              <TextInput
+                style={styles.input}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                placeholder="nama@email.com"
+                placeholderTextColor="#6B7280"
+                value={value}
+                onChangeText={onChange}
+              />
+            )}
+          />
+
+          <Text style={styles.label}>{t("passwordLabel", locale)}</Text>
+          <Controller
+            control={control}
+            name="password"
+            render={({ field: { onChange, value } }) => (
+              <TextInput
+                style={styles.input}
+                secureTextEntry
+                placeholder="Minimal 8 karakter"
+                placeholderTextColor="#6B7280"
+                value={value}
+                onChangeText={onChange}
+              />
+            )}
+          />
+
+          <Pressable
+            style={styles.button}
+            disabled={loading}
+            onPress={handleSubmit(onSubmitEmail)}
+          >
+            {loading ? (
+              <ActivityIndicator color="#0B0F17" />
+            ) : (
+              <Text style={styles.buttonText}>{t("loginBtn", locale)}</Text>
+            )}
+          </Pressable>
+        </>
+      ) : (
+        <>
+          <Text style={styles.label}>Nomor WhatsApp</Text>
           <TextInput
             style={styles.input}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            placeholder="nama@email.com"
+            keyboardType="phone-pad"
+            placeholder="+6281234567890"
             placeholderTextColor="#6B7280"
-            value={value}
-            onChangeText={onChange}
+            value={phone}
+            onChangeText={setPhone}
           />
-        )}
-      />
-
-      <Text style={styles.label}>{t("passwordLabel", locale)}</Text>
-      <Controller
-        control={control}
-        name="password"
-        render={({ field: { onChange, value } }) => (
-          <TextInput
-            style={styles.input}
-            secureTextEntry
-            placeholder="Minimal 8 karakter"
-            placeholderTextColor="#6B7280"
-            value={value}
-            onChangeText={onChange}
-          />
-        )}
-      />
-
-      <Pressable
-        style={styles.button}
-        disabled={loading}
-        onPress={handleSubmit(onSubmit)}
-      >
-        {loading ? (
-          <ActivityIndicator color="#0B0F17" />
-        ) : (
-          <Text style={styles.buttonText}>{t("loginBtn", locale)}</Text>
-        )}
-      </Pressable>
+          {otpSent ? (
+            <>
+              <Text style={styles.label}>Kode OTP (6 digit)</Text>
+              <TextInput
+                style={styles.input}
+                keyboardType="number-pad"
+                placeholder="123456"
+                placeholderTextColor="#6B7280"
+                value={otp}
+                onChangeText={setOtp}
+              />
+              <Pressable
+                style={styles.button}
+                disabled={loading}
+                onPress={handleVerifyOtp}
+              >
+                <Text style={styles.buttonText}>Verifikasi OTP</Text>
+              </Pressable>
+            </>
+          ) : (
+            <Pressable
+              style={styles.button}
+              disabled={loading}
+              onPress={handleRequestOtp}
+            >
+              <Text style={styles.buttonText}>Kirim Kode OTP</Text>
+            </Pressable>
+          )}
+        </>
+      )}
 
       <Link href="/(auth)/register" style={styles.link}>
         Belum punya akun? Daftar di sini
@@ -122,8 +228,20 @@ const styles = StyleSheet.create({
     color: "#F9FAFB",
     fontSize: 24,
     fontWeight: "700",
-    marginBottom: 20
+    marginBottom: 16
   },
+  tabRow: { flexDirection: "row", gap: 10, marginBottom: 16 },
+  tabBtn: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#374151",
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  tabActive: { borderColor: "#FACC15", backgroundColor: "#111827" },
+  tabText: { color: "#F9FAFB", fontWeight: "600" },
   label: {
     color: "#D1D5DB",
     fontSize: 14,

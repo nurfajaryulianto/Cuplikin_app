@@ -125,6 +125,7 @@ export interface BriefRecord {
 
 export interface UserRepository {
   findByEmail(email: string): Promise<UserRecord | null>;
+  findByPhone(phone: string): Promise<UserRecord | null>;
   findById(id: string): Promise<UserRecord | null>;
   create(input: {
     name: string;

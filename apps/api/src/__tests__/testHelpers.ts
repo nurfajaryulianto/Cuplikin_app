@@ -70,6 +70,12 @@ export function createInMemoryRepos(): AppRepositories {
         }
         return null;
       },
+      async findByPhone(phone) {
+        for (const u of users.values()) {
+          if (u.phone === phone && !u.deletedAt) return u;
+        }
+        return null;
+      },
       async findById(id) {
         const u = users.get(id);
         return u && !u.deletedAt ? u : null;
@@ -561,6 +567,7 @@ export function createTestAppDeps(
     briefAi: overrides.briefAi,
     queue,
     enqueued,
+    waOtp: overrides.waOtp,
     googleVerifier: overrides.googleVerifier
   };
 }

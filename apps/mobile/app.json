@@ -5,8 +5,14 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "scheme": "cuplikin",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0B0F17"
+    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "app.cuplikin.mobile"
@@ -14,11 +20,21 @@
     "android": {
       "package": "app.cuplikin.mobile",
       "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0B0F17"
       }
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "expo-video",
+      "expo-notifications",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Izinkan Cuplikin App mengakses galeri untuk memilih dan menyimpan klip video.",
+          "savePhotosPermission": "Izinkan Cuplikin App menyimpan klip hasil ke galeri."
+        }
+      ]
     ]
   }
 }

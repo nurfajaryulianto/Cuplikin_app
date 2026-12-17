@@ -6,12 +6,15 @@ import {
   AuthLoginSchema,
   AuthRefreshSchema,
   AuthRegisterSchema,
+  AuthWaOtpRequestSchema,
+  AuthWaOtpVerifySchema,
   type AuthTokens,
   type UserPublic
 } from "@cuplikin/shared";
 import type { ApiEnv } from "../config/env.js";
 import type { AppRepositories, UserRecord } from "../repositories/interfaces.js";
 import type { StorageService } from "../services/storage.js";
+import type { WaOtpService } from "../services/waOtp.js";
 import { createAuthGuard } from "../plugins/auth.js";
 import {
   hashPassword,
@@ -68,6 +71,7 @@ export interface AuthRoutesDeps {
   env: ApiEnv;
   repos: AppRepositories;
   storage: StorageService;
+  waOtp?: WaOtpService;
   googleVerifier?: (idToken: string) => Promise<{ email: string; name: string }>;
 }
 
@@ -242,6 +246,90 @@ export async function registerAuthRoutes(
         user: toPublicUser(user),
         tokens
       });
+    }
+  );
+
+  app.post(
+    "/auth/wa-otp/request",
+    {
+      config: { rateLimit: { max: 5, timeWindow: "1 minute" } }
+    },
+    async (request, reply) => {
+      if (!env.FEATURE_WA_OTP || !deps.waOtp) {
+        return reply.code(501).send({
+          error: "WA_OTP_DISABLED",
+          message: "Login WhatsApp OTP belum diaktifkan di server."
+        });
+      }
+      const parsed = AuthWaOtpRequestSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: "VALIDATION_ERROR",
+          message: "Nomor WhatsApp tidak valid (gunakan format +628...)."
+        });
+      }
+      try {
+        await deps.waOtp.sendOtp(parsed.data.phone);
+        return reply.send({ ok: true, message: "OTP dikirim ke WhatsApp." });
+      } catch (err) {
+        return reply.code(502).send({
+          error: "WA_OTP_SEND_FAILED",
+          message:
+            err instanceof Error ? err.message : "Gagal mengirim WhatsApp OTP."
+        });
+      }
+    }
+  );
+
+  app.post(
+    "/auth/wa-otp/verify",
+    {
+      config: { rateLimit: { max: 5, timeWindow: "1 minute" } }
+    },
+    async (request, reply) => {
+      if (!env.FEATURE_WA_OTP || !deps.waOtp) {
+        return reply.code(501).send({
+          error: "WA_OTP_DISABLED",
+          message: "Login WhatsApp OTP belum diaktifkan di server."
+        });
+      }
+      const parsed = AuthWaOtpVerifySchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: "VALIDATION_ERROR",
+          message: "Format nomor WhatsApp atau kode OTP tidak valid."
+        });
+      }
+      const valid = await deps.waOtp.verifyOtp(
+        parsed.data.phone,
+        parsed.data.otp
+      );
+      if (!valid) {
+        return reply.code(401).send({
+          error: "INVALID_OTP",
+          message: "Kode OTP salah atau sudah kedaluwarsa."
+        });
+      }
+
+      let user = await repos.users.findByPhone(parsed.data.phone);
+      if (!user) {
+        user = await repos.users.create({
+          name: parsed.data.name ?? `Pengguna ${parsed.data.phone.slice(-4)}`,
+          email: null,
+          phone: parsed.data.phone,
+          passwordHash: null,
+          authProvider: "whatsapp",
+          deviceId: parsed.data.deviceId
+        });
+      }
+
+      const tokens = await issueSessionTokens(
+        user,
+        parsed.data.deviceId,
+        env,
+        repos
+      );
+      return reply.send({ user: toPublicUser(user), tokens });
     }
   );
 

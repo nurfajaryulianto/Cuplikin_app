@@ -14,6 +14,7 @@ import {
   runRenderClipJob,
   type RenderClipJobPayload
 } from "./pipelines/renderClip.js";
+import { captureWorkerException, initWorkerSentry } from "./services/sentry.js";
 
 export function getWorkerRuntimeConfig() {
   const env = loadWorkerEnv();
@@ -34,6 +35,7 @@ export async function startWorkers(): Promise<{
   close: () => Promise<void>;
 }> {
   const env = loadWorkerEnv();
+  initWorkerSentry(env.SENTRY_DSN, env.NODE_ENV);
   const logger = createLogger();
   const pool = new Pool({ connectionString: env.DATABASE_URL });
   const redis = new Redis(env.REDIS_URL);
@@ -45,15 +47,20 @@ export async function startWorkers(): Promise<{
   const aiWorker = new Worker<AiJobPayload>(
     QUEUE_NAMES.AI_PIPELINE,
     async (job) => {
-      await runAiPipelineJob({
-        payload: job.data,
-        pool,
-        storage,
-        redis,
-        env,
-        logger
-      });
-      return { ok: true };
+      try {
+        await runAiPipelineJob({
+          payload: job.data,
+          pool,
+          storage,
+          redis,
+          env,
+          logger
+        });
+        return { ok: true };
+      } catch (err) {
+        captureWorkerException(err, { jobId: job.id, type: job.data.type });
+        throw err;
+      }
     },
     { connection, concurrency: env.WORKER_CONCURRENCY }
   );
@@ -61,15 +68,20 @@ export async function startWorkers(): Promise<{
   const renderWorker = new Worker<RenderClipJobPayload>(
     QUEUE_NAMES.VIDEO_RENDER,
     async (job) => {
-      await runRenderClipJob({
-        payload: job.data,
-        pool,
-        storage,
-        redis,
-        env,
-        logger
-      });
-      return { ok: true };
+      try {
+        await runRenderClipJob({
+          payload: job.data,
+          pool,
+          storage,
+          redis,
+          env,
+          logger
+        });
+        return { ok: true };
+      } catch (err) {
+        captureWorkerException(err, { jobId: job.id, type: job.data.type });
+        throw err;
+      }
     },
     { connection, concurrency: env.WORKER_CONCURRENCY }
   );

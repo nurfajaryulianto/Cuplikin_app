@@ -31,6 +31,8 @@ const EnvSchema = z.object({
   FEATURE_GOOGLE_SIGNIN: z.coerce.boolean().default(false),
   GOOGLE_CLIENT_ID: z.string().default(""),
   FEATURE_WA_OTP: z.coerce.boolean().default(false),
+  WA_OTP_WEBHOOK_URL: z.string().default(""),
+  WA_OTP_WEBHOOK_TOKEN: z.string().default(""),
   SINGLE_DEVICE_SESSION: z.coerce.boolean().default(false),
   GCS_BUCKET_NAME: z.string().default("cuplikin-media-dev"),
   GCS_PROJECT_ID: z.string().default(""),
@@ -39,7 +41,8 @@ const EnvSchema = z.object({
   GEMINI_API_KEY: z.string().default(""),
   ALLOW_SERVER_GEMINI_FALLBACK: z.coerce.boolean().default(true),
   CLIP_RETENTION_HOURS: z.coerce.number().int().positive().default(48),
-  EXPO_ACCESS_TOKEN: z.string().default("")
+  EXPO_ACCESS_TOKEN: z.string().default(""),
+  SENTRY_DSN: z.string().default("")
 });
 
 export type ApiEnv = z.infer<typeof EnvSchema>;

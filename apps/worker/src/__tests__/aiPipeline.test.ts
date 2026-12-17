@@ -4,6 +4,7 @@ import {
   parseGeminiMomentsJson
 } from "../ai/geminiClient.js";
 import {
+  extractWordsFromBatchRecognizeResponse,
   extractWordsFromSttResponse,
   mergeChunkTranscriptWords
 } from "../ai/sttClient.js";
@@ -105,6 +106,48 @@ describe("Fase 2 AI Pipeline units", () => {
     expect(merged[2]?.word).toBe("sekarang");
     expect(merged[2]?.start).toBe(900.2);
     expect(merged[2]?.speaker).toBe("2");
+  });
+
+  it("extracts words from Google STT v2 batchRecognize inlineResult response", () => {
+    const gcsUri = "gs://cuplikin-media-test/chunk-0.wav";
+    const words = extractWordsFromBatchRecognizeResponse(
+      {
+        results: {
+          [gcsUri]: {
+            inlineResult: {
+              transcript: {
+                results: [
+                  {
+                    alternatives: [
+                      {
+                        words: [
+                          {
+                            word: "Video",
+                            startOffset: { seconds: "70", nanos: 0 },
+                            endOffset: { seconds: "70", nanos: 500_000_000 },
+                            speakerLabel: "1"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      gcsUri,
+      10
+    );
+
+    expect(words).toHaveLength(1);
+    expect(words[0]).toEqual({
+      word: "Video",
+      start: 80,
+      end: 80.5,
+      speaker: "1"
+    });
   });
 
   it("builds FFmpeg audio extraction and 360p proxy args", () => {

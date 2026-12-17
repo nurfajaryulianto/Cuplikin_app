@@ -122,6 +122,17 @@ export const AuthRefreshSchema = z.object({
   deviceId: z.string().min(3).max(128)
 });
 
+export const AuthWaOtpRequestSchema = z.object({
+  phone: z.string().regex(/^\+?[1-9]\d{8,14}$/, "Nomor WhatsApp tidak valid")
+});
+
+export const AuthWaOtpVerifySchema = z.object({
+  phone: z.string().regex(/^\+?[1-9]\d{8,14}$/, "Nomor WhatsApp tidak valid"),
+  otp: z.string().regex(/^\d{6}$/, "Kode OTP harus 6 digit"),
+  name: z.string().min(2).max(80).optional(),
+  deviceId: z.string().min(3).max(128)
+});
+
 export const GeminiKeyInputSchema = z.object({
   apiKey: z.string().min(20).max(256).trim()
 });

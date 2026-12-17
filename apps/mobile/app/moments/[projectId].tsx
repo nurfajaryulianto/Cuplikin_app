@@ -95,6 +95,36 @@ export default function MomentsScreen() {
     }
   });
 
+  const batchRenderMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<{ jobs: Array<{ id: string }> }>(
+        `/projects/${projectId}/render`,
+        {
+          method: "POST",
+          body: JSON.stringify({ framing: "face_follow" })
+        }
+      ),
+    onSuccess: (res) => {
+      const firstJobId = res.jobs[0]?.id;
+      if (firstJobId) {
+        router.push({
+          pathname: "/jobs/[jobId]",
+          params: { jobId: firstJobId }
+        });
+      } else {
+        router.push({
+          pathname: "/clips/[projectId]",
+          params: { projectId }
+        });
+      }
+    },
+    onError: (err) => {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Gagal memulai render batch."
+      );
+    }
+  });
+
   if (momentsQuery.isLoading) {
     return (
       <View style={styles.center}>
@@ -169,6 +199,26 @@ export default function MomentsScreen() {
             >
               <Text style={styles.secondaryText}>Mode Brief & Cek Kepatuhan</Text>
             </Pressable>
+            <View style={styles.row}>
+              <Pressable
+                style={styles.primarySmallBtn}
+                disabled={batchRenderMutation.isPending}
+                onPress={() => batchRenderMutation.mutate()}
+              >
+                <Text style={styles.primarySmallText}>Buat Semua Klip Terpilih</Text>
+              </Pressable>
+              <Pressable
+                style={styles.smallBtn}
+                onPress={() =>
+                  router.push({
+                    pathname: "/clips/[projectId]",
+                    params: { projectId }
+                  })
+                }
+              >
+                <Text style={styles.smallBtnText}>Hasil Klip</Text>
+              </Pressable>
+            </View>
           </View>
         }
         renderItem={({ item }) => (

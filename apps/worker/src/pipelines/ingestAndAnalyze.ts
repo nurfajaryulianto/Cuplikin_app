@@ -192,7 +192,11 @@ export async function runAiPipelineJob(ctx: {
           audioFilePath: wavPath,
           projectId: env.GCS_PROJECT_ID,
           languageCode: project.language || env.GOOGLE_STT_LANGUAGE,
-          chunkOffsetSec: chunk.startSec
+          chunkOffsetSec: chunk.startSec,
+          chunkDurationSec: chunk.endSec - chunk.startSec,
+          storage,
+          bucketName: env.GCS_BUCKET_NAME,
+          tempGcsObjectPath: `users/${project.userId}/projects/${project.id}/tmp-audio/chunk-${chunk.index}.wav`
         });
         chunkWordsList.push(words);
       }

@@ -20,7 +20,9 @@ import {
   type GeminiCopyService
 } from "./services/geminiCopy.js";
 import { BullmqQueueService, type QueueService } from "./services/queue.js";
+import { captureExceptionSafe, initSentry } from "./services/sentry.js";
 import { GcsStorageService, type StorageService } from "./services/storage.js";
+import { WebhookWaOtpService, type WaOtpService } from "./services/waOtp.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerBriefRoutes } from "./routes/briefs.js";
 import { registerGeminiKeyRoutes } from "./routes/geminiKey.js";
@@ -40,11 +42,13 @@ export interface AppDeps {
   geminiCopy?: GeminiCopyService;
   briefAi?: BriefAiService;
   queue?: QueueService;
+  waOtp?: WaOtpService;
   googleVerifier?: (idToken: string) => Promise<{ email: string; name: string }>;
 }
 
 export async function buildApp(overrides: AppDeps = {}): Promise<FastifyInstance> {
   const env = overrides.env ?? loadEnv();
+  initSentry(env.SENTRY_DSN, env.NODE_ENV);
   const repos = overrides.repos ?? createPostgresRepositories(getPool());
   const storage =
     overrides.storage ??
@@ -60,11 +64,24 @@ export async function buildApp(overrides: AppDeps = {}): Promise<FastifyInstance
     overrides.briefAi ??
     new GoogleGeminiBriefService(env, repos.aiCredentials, storage);
   const queue = overrides.queue ?? new BullmqQueueService(env.REDIS_URL);
+  const waOtp =
+    overrides.waOtp ??
+    (env.FEATURE_WA_OTP
+      ? new WebhookWaOtpService(
+          env.REDIS_URL,
+          env.WA_OTP_WEBHOOK_URL,
+          env.WA_OTP_WEBHOOK_TOKEN
+        )
+      : undefined);
 
   const app = Fastify({
     logger: {
       level: env.NODE_ENV === "test" ? "silent" : env.LOG_LEVEL
     }
+  });
+
+  app.addHook("onError", async (_request, _reply, error) => {
+    captureExceptionSafe(error);
   });
 
   await app.register(cors, {
@@ -87,6 +104,7 @@ export async function buildApp(overrides: AppDeps = {}): Promise<FastifyInstance
     env,
     repos,
     storage,
+    waOtp,
     googleVerifier: overrides.googleVerifier
   });
   await registerGeminiKeyRoutes(app, {

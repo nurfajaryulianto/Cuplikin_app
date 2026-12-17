@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../app.js";
 import { decryptApiKey } from "../services/crypto.js";
+import { scrubSensitiveEventData } from "../services/sentry.js";
 import { createTestAppDeps } from "./testHelpers.js";
 
 describe("Auth & BYOK Gemini API Key", () => {
@@ -166,6 +167,58 @@ describe("Auth & BYOK Gemini API Key", () => {
         headers: { authorization: `Bearer ${accessToken}` }
       });
       expect(meAfter.statusCode).toBe(401);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("supports WhatsApp OTP login flow when FEATURE_WA_OTP=true and scrubs Sentry secrets", async () => {
+    const scrubbed = scrubSensitiveEventData({
+      request: {
+        headers: { authorization: "Bearer secret", "x-api-key": "key" },
+        data: { apiKey: "AIzaSecret" }
+      }
+    });
+    expect(scrubbed.request?.headers?.authorization).toBeUndefined();
+    expect((scrubbed.request?.data as Record<string, unknown>).apiKey).toBe(
+      "[REDACTED]"
+    );
+
+    const sentOtps = new Map<string, string>();
+    const deps = createTestAppDeps({
+      waOtp: {
+        async sendOtp(phone) {
+          sentOtps.set(phone, "123456");
+        },
+        async verifyOtp(phone, otp) {
+          return sentOtps.get(phone) === otp;
+        }
+      }
+    });
+    deps.env!.FEATURE_WA_OTP = true;
+    const app = await buildApp(deps);
+
+    try {
+      const reqOtp = await app.inject({
+        method: "POST",
+        url: "/auth/wa-otp/request",
+        payload: { phone: "+6281234567890" }
+      });
+      expect(reqOtp.statusCode).toBe(200);
+
+      const verOtp = await app.inject({
+        method: "POST",
+        url: "/auth/wa-otp/verify",
+        payload: {
+          phone: "+6281234567890",
+          otp: "123456",
+          name: "WA User",
+          deviceId: "dev-wa"
+        }
+      });
+      expect(verOtp.statusCode).toBe(200);
+      expect(verOtp.json().user.authProvider).toBe("whatsapp");
+      expect(verOtp.json().tokens.accessToken).toBeTruthy();
     } finally {
       await app.close();
     }

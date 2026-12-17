@@ -25,6 +25,7 @@ const WorkerEnvSchema = z.object({
   WORKER_CONCURRENCY: z.coerce.number().int().positive().default(2),
   CLIP_RETENTION_HOURS: z.coerce.number().int().positive().default(48),
   EXPO_ACCESS_TOKEN: z.string().default(""),
+  SENTRY_DSN: z.string().default(""),
   SHARED_MEDIA_DIR: z.string().default("/tmp/cuplikin")
 });
 

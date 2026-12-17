@@ -10,5 +10,9 @@ export const MOBILE_CONFIG = {
   whatsappAdmin:
     process.env.EXPO_PUBLIC_WHATSAPP_ADMIN ??
     extra.whatsappAdmin ??
+    "",
+  googleWebClientId:
+    process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ??
+    extra.googleWebClientId ??
     ""
 } as const;

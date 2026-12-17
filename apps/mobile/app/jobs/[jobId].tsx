@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -9,6 +9,8 @@ import {
   View
 } from "react-native";
 import { apiRequest } from "../../lib/api";
+import { MOBILE_CONFIG } from "../../lib/config";
+import { useAuthStore } from "../../store/authStore";
 
 interface JobStatusResponse {
   job: {
@@ -23,16 +25,68 @@ interface JobStatusResponse {
   estimatedRemainingSec: number;
 }
 
+interface SseEventData {
+  jobId: string;
+  projectId: string;
+  type: string;
+  status: "queued" | "active" | "completed" | "failed";
+  progress: number;
+  stageLabel: string;
+  errorMessage?: string;
+}
+
 export default function JobProgressScreen() {
   const { jobId } = useLocalSearchParams<{ jobId: string }>();
   const router = useRouter();
+  const accessToken = useAuthStore((s) => s.accessToken);
+  const [liveEvent, setLiveEvent] = useState<SseEventData | null>(null);
+  const [sseConnected, setSseConnected] = useState(false);
+
+  // Subscribe to SSE /jobs/:id/events; fall back to polling when disconnected
+  useEffect(() => {
+    if (!jobId || !accessToken) return;
+    const xhr = new XMLHttpRequest();
+    let lastOffset = 0;
+
+    xhr.open("GET", `${MOBILE_CONFIG.apiBaseUrl}/jobs/${jobId}/events`);
+    xhr.setRequestHeader("Authorization", `Bearer ${accessToken}`);
+    xhr.setRequestHeader("Accept", "text/event-stream");
+
+    xhr.onprogress = () => {
+      setSseConnected(true);
+      const chunk = xhr.responseText.slice(lastOffset);
+      lastOffset = xhr.responseText.length;
+      const frames = chunk.split("\n\n");
+      for (const frame of frames) {
+        const line = frame
+          .split("\n")
+          .find((l) => l.startsWith("data: "));
+        if (!line) continue;
+        try {
+          const parsed = JSON.parse(line.slice(6)) as SseEventData;
+          setLiveEvent(parsed);
+        } catch {
+          // ignore partial SSE frames
+        }
+      }
+    };
+
+    xhr.onerror = () => setSseConnected(false);
+    xhr.onloadend = () => setSseConnected(false);
+    xhr.send();
+
+    return () => {
+      xhr.abort();
+    };
+  }, [jobId, accessToken]);
 
   const jobQuery = useQuery({
     queryKey: ["job-status", jobId],
     enabled: Boolean(jobId),
     refetchInterval: (query) => {
-      const status = query.state.data?.job.status;
-      return status === "completed" || status === "failed" ? false : 3000;
+      const status = liveEvent?.status ?? query.state.data?.job.status;
+      if (status === "completed" || status === "failed") return false;
+      return sseConnected ? 10_000 : 3000;
     },
     queryFn: () => apiRequest<JobStatusResponse>(`/jobs/${jobId}`)
   });
@@ -50,29 +104,38 @@ export default function JobProgressScreen() {
     }
   });
 
-  const job = jobQuery.data?.job;
+  const effectiveStatus = liveEvent?.status ?? jobQuery.data?.job.status;
+  const effectiveType = liveEvent?.type ?? jobQuery.data?.job.type;
+  const effectiveProjectId =
+    liveEvent?.projectId ?? jobQuery.data?.job.projectId;
+  const effectiveProgress =
+    liveEvent?.progress ?? jobQuery.data?.job.progress ?? 0;
+  const effectiveStage =
+    liveEvent?.stageLabel ?? jobQuery.data?.stageLabel ?? "Memproses...";
+  const effectiveError =
+    liveEvent?.errorMessage ?? jobQuery.data?.job.errorMessage ?? null;
 
   useEffect(() => {
-    if (job?.status === "completed") {
+    if (effectiveStatus === "completed" && effectiveProjectId) {
       const timer = setTimeout(() => {
-        if (job.type === "render_clip") {
+        if (effectiveType === "render_clip") {
           router.replace({
             pathname: "/clips/[projectId]",
-            params: { projectId: job.projectId }
+            params: { projectId: effectiveProjectId }
           });
         } else {
           router.replace({
             pathname: "/moments/[projectId]",
-            params: { projectId: job.projectId }
+            params: { projectId: effectiveProjectId }
           });
         }
       }, 900);
       return () => clearTimeout(timer);
     }
     return undefined;
-  }, [job?.status, job?.type, job?.projectId, router]);
+  }, [effectiveStatus, effectiveType, effectiveProjectId, router]);
 
-  if (jobQuery.isLoading || !job) {
+  if (jobQuery.isLoading && !liveEvent) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color="#FACC15" />
@@ -82,24 +145,24 @@ export default function JobProgressScreen() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>{jobQuery.data?.stageLabel}</Text>
-      <Text style={styles.percent}>{job.progress}%</Text>
+      <Text style={styles.title}>{effectiveStage}</Text>
+      <Text style={styles.percent}>{effectiveProgress}%</Text>
 
       <View style={styles.barTrack}>
-        <View style={[styles.barFill, { width: `${job.progress}%` }]} />
+        <View style={[styles.barFill, { width: `${effectiveProgress}%` }]} />
       </View>
 
-      {job.status !== "completed" && job.status !== "failed" ? (
+      {effectiveStatus !== "completed" && effectiveStatus !== "failed" ? (
         <Text style={styles.eta}>
           Estimasi sisa waktu: ~{jobQuery.data?.estimatedRemainingSec ?? 0} detik
           (app boleh ditutup, notifikasi akan dikirim)
         </Text>
       ) : null}
 
-      {job.status === "failed" ? (
+      {effectiveStatus === "failed" ? (
         <View style={styles.errorBox}>
           <Text style={styles.errorText}>
-            {job.errorMessage ?? "Terjadi gangguan saat memproses video."}
+            {effectiveError ?? "Terjadi gangguan saat memproses video."}
           </Text>
           <Pressable
             style={styles.retryBtn}

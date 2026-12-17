@@ -119,6 +119,13 @@ export function createPostgresRepositories(pool: Pool): AppRepositories {
       );
       return res.rows[0] ? mapUser(res.rows[0]) : null;
     },
+    async findByPhone(phone) {
+      const res = await pool.query(
+        "SELECT * FROM users WHERE phone = $1 AND deleted_at IS NULL LIMIT 1",
+        [phone]
+      );
+      return res.rows[0] ? mapUser(res.rows[0]) : null;
+    },
     async findById(id) {
       const res = await pool.query(
         "SELECT * FROM users WHERE id = $1 AND deleted_at IS NULL LIMIT 1",
