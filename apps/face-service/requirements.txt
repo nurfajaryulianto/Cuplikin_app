@@ -1,3 +1,26 @@
+# ==============================================================================
+# Cuplikin App - Face Service Requirements
+# ==============================================================================
+# Prasyarat wajib:
+# - Python 3.11 (WAJIB 3.11 karena mediapipe==0.10.21 belum mendukung Python 3.14)
+# - Di Docker (apps/face-service/Dockerfile): otomatis memakai python:3.11-slim
+#
+# Cara setup cepat di komputer baru (Windows PowerShell):
+#   py install -y 3.11
+#   py -3.11 -m venv apps/face-service/.venv
+#   apps\face-service\.venv\Scripts\python.exe -m pip install --upgrade pip
+#   apps\face-service\.venv\Scripts\python.exe -m pip install -r apps/face-service/requirements.txt
+#
+# Cara setup cepat di Linux / macOS:
+#   python3.11 -m venv apps/face-service/.venv
+#   apps/face-service/.venv/bin/python -m pip install --upgrade pip
+#   apps/face-service/.venv/bin/python -m pip install -r apps/face-service/requirements.txt
+#
+# Menjalankan service & unit test secara lokal:
+#   apps\face-service\.venv\Scripts\uvicorn app:app --app-dir apps/face-service --host 0.0.0.0 --port 8001
+#   apps\face-service\.venv\Scripts\python.exe -m unittest discover -s apps/face-service -p "test_*.py" -v
+# ==============================================================================
+
 fastapi==0.115.8
 uvicorn==0.34.0
 mediapipe==0.10.21
