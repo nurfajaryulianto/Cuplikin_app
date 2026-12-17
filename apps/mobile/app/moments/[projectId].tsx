@@ -187,12 +187,12 @@ export default function MomentsScreen() {
                 style={styles.primarySmallBtn}
                 onPress={() =>
                   router.push({
-                    pathname: "/input-video",
+                    pathname: "/editor/[momentId]",
                     params: { projectId, momentId: item.id }
                   })
                 }
               >
-                <Text style={styles.primarySmallText}>Edit Klip</Text>
+                <Text style={styles.primarySmallText}>Edit & Preview</Text>
               </Pressable>
             </View>
           </View>

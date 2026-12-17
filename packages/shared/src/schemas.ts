@@ -188,3 +188,26 @@ export const UpdateMomentSchema = z
       m.endSec > m.startSec,
     { message: "endSec harus lebih besar dari startSec" }
   );
+
+export const PreviewRequestSchema = z.object({
+  momentId: z.string().uuid().optional()
+});
+
+export const RenderProjectSchema = z.object({
+  momentIds: z.array(z.string().uuid()).min(1).max(20).optional(),
+  styleId: z.string().uuid().optional(),
+  framing: FramingModeSchema.default("blur"),
+  watermarkText: z.string().max(60).optional(),
+  sourceChannelText: z.string().max(80).optional(),
+  watermarkPosition: z.enum(["top", "bottom"]).default("top")
+});
+
+export const TranscriptSegmentEditSchema = z
+  .object({
+    startSec: z.number().nonnegative(),
+    endSec: z.number().positive(),
+    editedText: z.string().min(1).max(5000)
+  })
+  .refine((d) => d.endSec > d.startSec, {
+    message: "endSec harus lebih besar dari startSec"
+  });

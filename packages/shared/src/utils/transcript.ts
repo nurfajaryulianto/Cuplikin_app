@@ -209,3 +209,62 @@ export function redistributeWordTimestamps(
     };
   });
 }
+
+const DEFAULT_PROFANITY_LIST = [
+  "anjing",
+  "bangsat",
+  "bajingan",
+  "kontol",
+  "memek",
+  "jancok",
+  "asu",
+  "tolol",
+  "goblok",
+  "fuck",
+  "shit",
+  "bitch"
+];
+
+export function filterProfanityWords(
+  words: TranscriptWord[],
+  enabled: boolean
+): TranscriptWord[] {
+  if (!enabled) return words;
+  return words.map((w) => {
+    const clean = w.word.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (!DEFAULT_PROFANITY_LIST.includes(clean)) {
+      return w;
+    }
+    const masked =
+      w.word.length <= 2
+        ? "**"
+        : `${w.word[0]}${"*".repeat(w.word.length - 2)}${w.word[w.word.length - 1]}`;
+    return { ...w, word: masked };
+  });
+}
+
+export function formatCaptionForPlatform(input: {
+  caption: string;
+  hashtags: string[];
+  platform: "tiktok" | "reels" | "shorts";
+  mandatoryMentions?: string[];
+  mandatoryHashtags?: string[];
+  maxHashtags?: number;
+}): string {
+  const mergedTags = Array.from(
+    new Set([
+      ...(input.mandatoryHashtags ?? []),
+      ...input.hashtags.map((h) => (h.startsWith("#") ? h : `#${h}`))
+    ])
+  ).slice(0, input.maxHashtags ?? 8);
+
+  const mentions = (input.mandatoryMentions ?? []).map((m) =>
+    m.startsWith("@") ? m : `@${m}`
+  );
+
+  const footer = [...mentions, ...mergedTags].join(" ").trim();
+  if (input.platform === "shorts") {
+    return `${input.caption.trim()} ${mergedTags.slice(0, 5).join(" ")}`.trim();
+  }
+  return footer ? `${input.caption.trim()}\n\n${footer}` : input.caption.trim();
+}

@@ -9,6 +9,10 @@ import pino from "pino";
 import { QUEUE_NAMES } from "@cuplikin/shared";
 import { loadWorkerEnv } from "./config/env.js";
 import { runAiPipelineJob, type AiJobPayload } from "./pipelines/ingestAndAnalyze.js";
+import {
+  runRenderClipJob,
+  type RenderClipJobPayload
+} from "./pipelines/renderClip.js";
 
 export function getWorkerRuntimeConfig() {
   const env = loadWorkerEnv();
@@ -53,10 +57,17 @@ export async function startWorkers(): Promise<{
     { connection, concurrency: env.WORKER_CONCURRENCY }
   );
 
-  const renderWorker = new Worker(
+  const renderWorker = new Worker<RenderClipJobPayload>(
     QUEUE_NAMES.VIDEO_RENDER,
     async (job) => {
-      logger.info({ jobId: job.id, name: job.name }, "Render worker siap");
+      await runRenderClipJob({
+        payload: job.data,
+        pool,
+        storage,
+        redis,
+        env,
+        logger
+      });
       return { ok: true };
     },
     { connection, concurrency: env.WORKER_CONCURRENCY }

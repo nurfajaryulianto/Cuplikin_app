@@ -21,6 +21,7 @@ import { registerAuthRoutes } from "./routes/auth.js";
 import { registerGeminiKeyRoutes } from "./routes/geminiKey.js";
 import { registerMomentRoutes } from "./routes/moments.js";
 import { registerProjectRoutes } from "./routes/projects.js";
+import { registerRenderRoutes } from "./routes/render.js";
 
 export interface AppDeps {
   env?: ApiEnv;
@@ -93,6 +94,12 @@ export async function buildApp(overrides: AppDeps = {}): Promise<FastifyInstance
     repos,
     queue,
     geminiCopy
+  });
+  await registerRenderRoutes(app, {
+    env,
+    repos,
+    storage,
+    queue
   });
 
   if (!overrides.queue) {
