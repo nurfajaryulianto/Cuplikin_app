@@ -2,10 +2,44 @@ import Fastify, { type FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import { APP_NAME } from "@cuplikin/shared";
-import { loadEnv } from "./config/env.js";
+import { loadEnv, type ApiEnv } from "./config/env.js";
+import { getPool } from "./db/pool.js";
+import type { AppRepositories } from "./repositories/interfaces.js";
+import { createPostgresRepositories } from "./repositories/postgres.js";
+import { GoogleDriveService, type DriveService } from "./services/drive.js";
+import {
+  GoogleGeminiKeyValidator,
+  type GeminiKeyValidator
+} from "./services/geminiKeyValidator.js";
+import { BullmqQueueService, type QueueService } from "./services/queue.js";
+import { GcsStorageService, type StorageService } from "./services/storage.js";
+import { registerAuthRoutes } from "./routes/auth.js";
+import { registerGeminiKeyRoutes } from "./routes/geminiKey.js";
+import { registerProjectRoutes } from "./routes/projects.js";
 
-export async function buildApp(): Promise<FastifyInstance> {
-  const env = loadEnv();
+export interface AppDeps {
+  env?: ApiEnv;
+  repos?: AppRepositories;
+  storage?: StorageService;
+  drive?: DriveService;
+  geminiKeyValidator?: GeminiKeyValidator;
+  queue?: QueueService;
+  googleVerifier?: (idToken: string) => Promise<{ email: string; name: string }>;
+}
+
+export async function buildApp(overrides: AppDeps = {}): Promise<FastifyInstance> {
+  const env = overrides.env ?? loadEnv();
+  const repos = overrides.repos ?? createPostgresRepositories(getPool());
+  const storage =
+    overrides.storage ??
+    new GcsStorageService(env.GCS_BUCKET_NAME, env.GCS_PROJECT_ID || undefined);
+  const drive =
+    overrides.drive ?? new GoogleDriveService(env.GOOGLE_DRIVE_API_KEY);
+  const geminiKeyValidator =
+    overrides.geminiKeyValidator ??
+    new GoogleGeminiKeyValidator(env.GEMINI_MODEL);
+  const queue = overrides.queue ?? new BullmqQueueService(env.REDIS_URL);
+
   const app = Fastify({
     logger: {
       level: env.NODE_ENV === "test" ? "silent" : env.LOG_LEVEL
@@ -27,6 +61,31 @@ export async function buildApp(): Promise<FastifyInstance> {
     env: env.NODE_ENV,
     timestamp: new Date().toISOString()
   }));
+
+  await registerAuthRoutes(app, {
+    env,
+    repos,
+    storage,
+    googleVerifier: overrides.googleVerifier
+  });
+  await registerGeminiKeyRoutes(app, {
+    env,
+    repos,
+    geminiKeyValidator
+  });
+  await registerProjectRoutes(app, {
+    env,
+    repos,
+    storage,
+    drive,
+    queue
+  });
+
+  if (!overrides.queue) {
+    app.addHook("onClose", async () => {
+      await queue.close();
+    });
+  }
 
   return app;
 }

@@ -11,8 +11,12 @@
   },
   "dependencies": {
     "@cuplikin/shared": "*",
+    "@google-cloud/speech": "^6.7.1",
+    "@google-cloud/storage": "^7.15.0",
+    "@google/genai": "^0.12.0",
     "bullmq": "^5.45.0",
     "dotenv": "^16.4.7",
+    "expo-server-sdk": "^3.12.0",
     "ioredis": "^5.5.0",
     "pg": "^8.13.3",
     "pino": "^9.6.0",

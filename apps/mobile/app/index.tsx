@@ -1,14 +1,29 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Redirect } from "expo-router";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { t } from "../lib/i18n";
+import { useAuthStore } from "../store/authStore";
 
-export default function HomePlaceholderScreen() {
-  return (
-    <View style={styles.container}>
-      <Text style={styles.title}>{t("appName")}</Text>
-      <Text style={styles.subtitle}>{t("tagline")}</Text>
-      <Text style={styles.badge}>{t("statusFondasi")}</Text>
-    </View>
-  );
+export default function SplashScreen() {
+  const { hydrated, onboarded, accessToken, locale } = useAuthStore();
+
+  if (!hydrated) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.title}>{t("appName", locale)}</Text>
+        <ActivityIndicator size="large" color="#FACC15" />
+      </View>
+    );
+  }
+
+  if (!onboarded) {
+    return <Redirect href="/onboarding" />;
+  }
+
+  if (!accessToken) {
+    return <Redirect href="/(auth)/login" />;
+  }
+
+  return <Redirect href="/(tabs)" />;
 }
 
 const styles = StyleSheet.create({
@@ -17,23 +32,11 @@ const styles = StyleSheet.create({
     backgroundColor: "#0B0F17",
     alignItems: "center",
     justifyContent: "center",
-    padding: 24
+    gap: 16
   },
   title: {
     color: "#F9FAFB",
     fontSize: 28,
-    fontWeight: "700",
-    marginBottom: 8
-  },
-  subtitle: {
-    color: "#9CA3AF",
-    fontSize: 15,
-    textAlign: "center",
-    marginBottom: 20
-  },
-  badge: {
-    color: "#FACC15",
-    fontSize: 13,
-    fontWeight: "600"
+    fontWeight: "700"
   }
 });

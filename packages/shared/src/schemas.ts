@@ -106,6 +106,16 @@ export const AuthLoginSchema = z.object({
   deviceId: z.string().min(3).max(128)
 });
 
+export const AuthGoogleSchema = z.object({
+  idToken: z.string().min(10),
+  deviceId: z.string().min(3).max(128)
+});
+
+export const AuthRefreshSchema = z.object({
+  refreshToken: z.string().min(10),
+  deviceId: z.string().min(3).max(128)
+});
+
 export const GeminiKeyInputSchema = z.object({
   apiKey: z.string().min(20).max(256).trim()
 });
@@ -115,6 +125,19 @@ export const UploadInitSchema = z.object({
   mimeType: z.enum(ALLOWED_VIDEO_MIME_TYPES),
   sizeBytes: z.number().int().positive().max(LIMITS.MAX_VIDEO_SIZE_BYTES),
   durationSec: z.number().positive().max(LIMITS.MAX_VIDEO_DURATION_SEC),
+  language: z.string().default("id-ID"),
+  profileId: z.string().uuid().optional(),
+  consentAccepted: z.literal(true)
+});
+
+export const UploadCompleteSchema = z.object({
+  projectId: z.string().uuid(),
+  durationSec: z.number().positive().max(LIMITS.MAX_VIDEO_DURATION_SEC).optional()
+});
+
+export const DriveProjectCreateSchema = z.object({
+  title: z.string().min(1).max(200),
+  driveUrl: z.string().url(),
   language: z.string().default("id-ID"),
   profileId: z.string().uuid().optional(),
   consentAccepted: z.literal(true)
