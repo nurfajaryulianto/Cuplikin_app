@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import math
 import os
+import shutil
 import tempfile
 import urllib.request
-from typing import Literal
+from typing import Any, Literal
 
 import cv2
 import mediapipe as mp
@@ -12,7 +14,10 @@ from pydantic import BaseModel, Field
 
 app = FastAPI(title="Cuplikin Face Service")
 
-mp_face_detection = mp.solutions.face_detection
+mp_solutions: Any = getattr(mp, "solutions", None)
+mp_face_detection: Any = (
+    mp_solutions.face_detection if mp_solutions is not None else None
+)
 
 
 class AnalyzeSegmentRequest(BaseModel):
@@ -40,18 +45,34 @@ class AnalyzeSegmentResponse(BaseModel):
     detected: bool
     mode: str
     fallback_recommended: bool
-    keyframes: list[FaceKeyframe] = []
-    speakers: list[PodcastSpeakerBox] = []
+    keyframes: list[FaceKeyframe] = Field(default_factory=list)
+    speakers: list[PodcastSpeakerBox] = Field(default_factory=list)
 
 
 def _resolve_video_file(req: AnalyzeSegmentRequest) -> tuple[str, bool]:
     if req.video_path and os.path.exists(req.video_path):
         return req.video_path, False
     if req.video_url:
+        if not req.video_url.startswith(("http://", "https://")):
+            raise HTTPException(
+                status_code=400,
+                detail="video_url harus menggunakan skema http atau https",
+            )
         fd, temp_path = tempfile.mkstemp(suffix=".mp4", prefix="cuplikin-face-")
         os.close(fd)
-        urllib.request.urlretrieve(req.video_url, temp_path)
-        return temp_path, True
+        try:
+            with urllib.request.urlopen(req.video_url, timeout=30) as resp, open(
+                temp_path, "wb"
+            ) as out_file:
+                shutil.copyfileobj(resp, out_file)
+            return temp_path, True
+        except Exception as exc:
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+            raise HTTPException(
+                status_code=400,
+                detail=f"Gagal mengunduh video dari URL: {exc}",
+            ) from exc
     raise HTTPException(
         status_code=400,
         detail="video_path lokal atau video_url wajib diberikan",
@@ -77,6 +98,13 @@ def analyze_segment(req: AnalyzeSegmentRequest) -> AnalyzeSegmentResponse:
     if req.end_sec <= req.start_sec:
         raise HTTPException(status_code=400, detail="end_sec harus > start_sec")
 
+    if mp_face_detection is None:
+        return AnalyzeSegmentResponse(
+            detected=False,
+            mode=req.mode,
+            fallback_recommended=True,
+        )
+
     video_file, should_cleanup = _resolve_video_file(req)
     cap = cv2.VideoCapture(video_file)
     if not cap.isOpened():
@@ -85,7 +113,8 @@ def analyze_segment(req: AnalyzeSegmentRequest) -> AnalyzeSegmentResponse:
         raise HTTPException(status_code=400, detail="Gagal membuka video")
 
     try:
-        fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+        raw_fps = cap.get(cv2.CAP_PROP_FPS)
+        fps = raw_fps if math.isfinite(raw_fps) and 0 < raw_fps <= 240 else 30.0
         step_sec = 1.0 / req.sample_fps
         raw_points: list[tuple[float, list[tuple[float, float, float]]]] = []
 
