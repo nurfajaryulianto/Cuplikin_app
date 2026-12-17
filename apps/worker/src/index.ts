@@ -1,19 +1,20 @@
 import "dotenv/config";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Storage } from "@google-cloud/storage";
 import { Worker } from "bullmq";
+import { Redis } from "ioredis";
+import { Pool } from "pg";
 import pino from "pino";
 import { QUEUE_NAMES } from "@cuplikin/shared";
+import { loadWorkerEnv } from "./config/env.js";
+import { runAiPipelineJob, type AiJobPayload } from "./pipelines/ingestAndAnalyze.js";
 
-export interface WorkerRuntimeConfig {
-  redisUrl: string;
-  concurrency: number;
-}
-
-export function getWorkerRuntimeConfig(): WorkerRuntimeConfig {
+export function getWorkerRuntimeConfig() {
+  const env = loadWorkerEnv();
   return {
-    redisUrl: process.env.REDIS_URL ?? "redis://localhost:6379",
-    concurrency: Number(process.env.WORKER_CONCURRENCY ?? "2")
+    redisUrl: env.REDIS_URL,
+    concurrency: env.WORKER_CONCURRENCY
   };
 }
 
@@ -23,36 +24,57 @@ export function createLogger() {
   });
 }
 
-export async function startWorkers(): Promise<Worker[]> {
+export async function startWorkers(): Promise<{
+  workers: Worker[];
+  close: () => Promise<void>;
+}> {
+  const env = loadWorkerEnv();
   const logger = createLogger();
-  const cfg = getWorkerRuntimeConfig();
+  const pool = new Pool({ connectionString: env.DATABASE_URL });
+  const redis = new Redis(env.REDIS_URL);
+  const storage = new Storage(
+    env.GCS_PROJECT_ID ? { projectId: env.GCS_PROJECT_ID } : undefined
+  );
+  const connection = { url: env.REDIS_URL };
 
-  const connection = { url: cfg.redisUrl };
-
-  const aiWorker = new Worker(
+  const aiWorker = new Worker<AiJobPayload>(
     QUEUE_NAMES.AI_PIPELINE,
     async (job) => {
-      logger.info({ jobId: job.id, name: job.name }, "AI pipeline job placeholder");
+      await runAiPipelineJob({
+        payload: job.data,
+        pool,
+        storage,
+        redis,
+        env,
+        logger
+      });
       return { ok: true };
     },
-    { connection, concurrency: cfg.concurrency }
+    { connection, concurrency: env.WORKER_CONCURRENCY }
   );
 
   const renderWorker = new Worker(
     QUEUE_NAMES.VIDEO_RENDER,
     async (job) => {
-      logger.info({ jobId: job.id, name: job.name }, "Video render job placeholder");
+      logger.info({ jobId: job.id, name: job.name }, "Render worker siap");
       return { ok: true };
     },
-    { connection, concurrency: cfg.concurrency }
+    { connection, concurrency: env.WORKER_CONCURRENCY }
   );
 
   logger.info(
     { queues: [QUEUE_NAMES.AI_PIPELINE, QUEUE_NAMES.VIDEO_RENDER] },
-    "Cuplikin worker siap"
+    "Cuplikin worker aktif"
   );
 
-  return [aiWorker, renderWorker];
+  return {
+    workers: [aiWorker, renderWorker],
+    close: async () => {
+      await Promise.all([aiWorker.close(), renderWorker.close()]);
+      await redis.quit();
+      await pool.end();
+    }
+  };
 }
 
 const isEntrypoint =

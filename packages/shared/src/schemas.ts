@@ -68,6 +68,12 @@ export const GeminiMomentsResponseSchema = z.object({
   moments: z.array(GeminiMomentSchema)
 });
 
+export const RegenerateCopySchema = z.object({
+  headline: z.string().min(3).max(120),
+  caption: z.string().min(3).max(500),
+  hashtags: z.array(z.string().min(2)).min(1).max(12)
+});
+
 export const BriefRulesSchema = z.object({
   durasi_min: z.number().int().min(5).max(180).default(15),
   durasi_max: z.number().int().min(10).max(180).default(60),
@@ -142,3 +148,43 @@ export const DriveProjectCreateSchema = z.object({
   profileId: z.string().uuid().optional(),
   consentAccepted: z.literal(true)
 });
+
+export const AnalyzeProjectSchema = z.object({
+  minDurationSec: z.number().int().min(10).max(60).default(LIMITS.CLIP_MIN_DURATION_SEC),
+  maxDurationSec: z.number().int().min(20).max(120).default(LIMITS.CLIP_MAX_DURATION_SEC),
+  targetCount: z
+    .number()
+    .int()
+    .min(LIMITS.MIN_MOMENTS_CANDIDATES)
+    .max(LIMITS.MAX_MOMENTS_CANDIDATES)
+    .default(10),
+  useVisualContext: z.boolean().default(false)
+});
+
+export const CreateManualMomentSchema = z
+  .object({
+    startSec: z.number().nonnegative(),
+    endSec: z.number().positive(),
+    headline: z.string().min(1).max(120).optional(),
+    autoHeadline: z.boolean().default(false)
+  })
+  .refine((m) => m.endSec > m.startSec, {
+    message: "Waktu selesai harus lebih besar dari waktu mulai"
+  });
+
+export const UpdateMomentSchema = z
+  .object({
+    startSec: z.number().nonnegative().optional(),
+    endSec: z.number().positive().optional(),
+    headline: z.string().min(1).max(120).optional(),
+    caption: z.string().max(500).optional(),
+    hashtags: z.array(z.string()).max(15).optional(),
+    selected: z.boolean().optional()
+  })
+  .refine(
+    (m) =>
+      m.startSec === undefined ||
+      m.endSec === undefined ||
+      m.endSec > m.startSec,
+    { message: "endSec harus lebih besar dari startSec" }
+  );

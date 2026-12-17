@@ -66,7 +66,7 @@ export default function ProjectsScreen() {
             style={styles.card}
             onPress={() =>
               router.push({
-                pathname: "/input-video",
+                pathname: "/moments/[projectId]",
                 params: { projectId: item.id }
               })
             }

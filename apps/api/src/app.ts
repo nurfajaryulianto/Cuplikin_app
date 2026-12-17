@@ -11,10 +11,15 @@ import {
   GoogleGeminiKeyValidator,
   type GeminiKeyValidator
 } from "./services/geminiKeyValidator.js";
+import {
+  GoogleGeminiCopyService,
+  type GeminiCopyService
+} from "./services/geminiCopy.js";
 import { BullmqQueueService, type QueueService } from "./services/queue.js";
 import { GcsStorageService, type StorageService } from "./services/storage.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerGeminiKeyRoutes } from "./routes/geminiKey.js";
+import { registerMomentRoutes } from "./routes/moments.js";
 import { registerProjectRoutes } from "./routes/projects.js";
 
 export interface AppDeps {
@@ -23,6 +28,7 @@ export interface AppDeps {
   storage?: StorageService;
   drive?: DriveService;
   geminiKeyValidator?: GeminiKeyValidator;
+  geminiCopy?: GeminiCopyService;
   queue?: QueueService;
   googleVerifier?: (idToken: string) => Promise<{ email: string; name: string }>;
 }
@@ -38,6 +44,8 @@ export async function buildApp(overrides: AppDeps = {}): Promise<FastifyInstance
   const geminiKeyValidator =
     overrides.geminiKeyValidator ??
     new GoogleGeminiKeyValidator(env.GEMINI_MODEL);
+  const geminiCopy =
+    overrides.geminiCopy ?? new GoogleGeminiCopyService(env, repos.aiCredentials);
   const queue = overrides.queue ?? new BullmqQueueService(env.REDIS_URL);
 
   const app = Fastify({
@@ -79,6 +87,12 @@ export async function buildApp(overrides: AppDeps = {}): Promise<FastifyInstance
     storage,
     drive,
     queue
+  });
+  await registerMomentRoutes(app, {
+    env,
+    repos,
+    queue,
+    geminiCopy
   });
 
   if (!overrides.queue) {

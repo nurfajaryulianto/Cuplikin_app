@@ -544,6 +544,7 @@ export function createTestAppDeps(
     storage,
     drive,
     geminiKeyValidator,
+    geminiCopy: overrides.geminiCopy,
     queue,
     enqueued,
     googleVerifier: overrides.googleVerifier
