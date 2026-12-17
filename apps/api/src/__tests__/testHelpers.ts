@@ -30,6 +30,7 @@ export function createInMemoryRepos(): AppRepositories {
   const users = new Map<string, UserRecord>();
   const sessions = new Map<string, SessionRecord>();
   const creds = new Map<string, AiCredentialRecord>();
+  const pushTokensMap = new Map<string, string>();
   const projects = new Map<string, ProjectRecord>();
   const consents: Array<{ userId: string; projectId: string; textVersion: string }> = [];
   const transcripts = new Map<string, { words: never[]; fullText: string }>();
@@ -148,6 +149,18 @@ export function createInMemoryRepos(): AppRepositories {
       },
       async deleteByUser(userId, provider = "gemini") {
         creds.delete(`${userId}:${provider}`);
+      }
+    },
+    pushTokens: {
+      async upsert(input) {
+        pushTokensMap.set(`${input.userId}:${input.deviceId}`, input.expoPushToken);
+      },
+      async listByUser(userId) {
+        const out: string[] = [];
+        for (const [k, v] of pushTokensMap.entries()) {
+          if (k.startsWith(`${userId}:`)) out.push(v);
+        }
+        return out;
       }
     },
     projects: {

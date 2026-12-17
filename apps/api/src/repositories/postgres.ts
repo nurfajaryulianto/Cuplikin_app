@@ -26,6 +26,7 @@ import type {
   MomentRepository,
   ProjectRecord,
   ProjectRepository,
+  PushTokenRepository,
   SessionRepository,
   StyleRecord,
   StyleRepository,
@@ -932,10 +933,31 @@ export function createPostgresRepositories(pool: Pool): AppRepositories {
     }
   };
 
+  const pushTokens: PushTokenRepository = {
+    async upsert(input) {
+      await pool.query(
+        `INSERT INTO push_tokens (user_id, expo_push_token, device_id, updated_at)
+         VALUES ($1, $2, $3, NOW())
+         ON CONFLICT (user_id, device_id)
+         DO UPDATE SET expo_push_token = EXCLUDED.expo_push_token,
+                       updated_at = NOW()`,
+        [input.userId, input.expoPushToken, input.deviceId]
+      );
+    },
+    async listByUser(userId) {
+      const res = await pool.query<{ expo_push_token: string }>(
+        "SELECT expo_push_token FROM push_tokens WHERE user_id = $1",
+        [userId]
+      );
+      return res.rows.map((r) => r.expo_push_token);
+    }
+  };
+
   return {
     users,
     sessions,
     aiCredentials,
+    pushTokens,
     projects,
     consents,
     transcripts,

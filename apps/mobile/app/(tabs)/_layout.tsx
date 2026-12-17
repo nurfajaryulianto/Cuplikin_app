@@ -1,9 +1,15 @@
 import { Tabs } from "expo-router";
+import { useEffect } from "react";
 import { t } from "../../lib/i18n";
+import { registerDevicePushToken } from "../../lib/notifications";
 import { useAuthStore } from "../../store/authStore";
 
 export default function TabLayout() {
   const locale = useAuthStore((s) => s.locale);
+
+  useEffect(() => {
+    void registerDevicePushToken();
+  }, []);
 
   return (
     <Tabs

@@ -287,10 +287,20 @@ export interface BriefRepository {
   ): Promise<BriefRecord | null>;
 }
 
+export interface PushTokenRepository {
+  upsert(input: {
+    userId: string;
+    deviceId: string;
+    expoPushToken: string;
+  }): Promise<void>;
+  listByUser(userId: string): Promise<string[]>;
+}
+
 export interface AppRepositories {
   users: UserRepository;
   sessions: SessionRepository;
   aiCredentials: AiCredentialRepository;
+  pushTokens: PushTokenRepository;
   projects: ProjectRepository;
   consents: ConsentRepository;
   transcripts: TranscriptRepository;

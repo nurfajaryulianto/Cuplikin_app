@@ -21,6 +21,7 @@ import {
   updateProjectForWorker
 } from "../services/db.js";
 import { publishJobEvent } from "../services/events.js";
+import { sendPushNotificationToUser } from "../services/notifications.js";
 import { downloadGcsFile, uploadFileToGcs } from "../services/gcs.js";
 
 export interface RenderClipJobPayload {
@@ -203,6 +204,19 @@ export async function runRenderClipJob(ctx: {
 
     await updateProjectForWorker(pool, project.id, { status: "completed" });
     await emit("completed", 100, "Klip selesai dirender");
+    await sendPushNotificationToUser({
+      pool,
+      userId: project.userId,
+      title: "Klip Selesai Dirender!",
+      body: `Klip "${payload.data.headline ?? project.title}" siap diunduh dan dibagikan.`,
+      data: {
+        projectId: project.id,
+        clipId: payload.data.clipId,
+        type: "clip_ready"
+      },
+      accessToken: env.EXPO_ACCESS_TOKEN || undefined,
+      logger
+    });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Render video FFmpeg gagal";

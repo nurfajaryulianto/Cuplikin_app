@@ -38,6 +38,7 @@ import {
   updateProjectForWorker
 } from "../services/db.js";
 import { publishJobEvent } from "../services/events.js";
+import { sendPushNotificationToUser } from "../services/notifications.js";
 import {
   downloadGcsFile,
   downloadGoogleDriveToFile,
@@ -269,6 +270,15 @@ export async function runAiPipelineJob(ctx: {
       status: "awaiting_selection"
     });
     await emit("completed", 100, "Kandidat momen siap dipilih");
+    await sendPushNotificationToUser({
+      pool,
+      userId: project.userId,
+      title: "Kandidat Klip Siap!",
+      body: `${finalMoments.length} momen terbaik untuk "${project.title}" siap dipilih.`,
+      data: { projectId: project.id, type: "moments_ready" },
+      accessToken: env.EXPO_ACCESS_TOKEN || undefined,
+      logger
+    });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Terjadi kesalahan saat analisis AI";

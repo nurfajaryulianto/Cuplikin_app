@@ -2,12 +2,13 @@ import "dotenv/config";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Storage } from "@google-cloud/storage";
-import { Worker } from "bullmq";
+import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 import { Pool } from "pg";
 import pino from "pino";
 import { QUEUE_NAMES } from "@cuplikin/shared";
 import { loadWorkerEnv } from "./config/env.js";
+import { runRetentionCleanupJob } from "./pipelines/cleanup.js";
 import { runAiPipelineJob, type AiJobPayload } from "./pipelines/ingestAndAnalyze.js";
 import {
   runRenderClipJob,
@@ -73,15 +74,41 @@ export async function startWorkers(): Promise<{
     { connection, concurrency: env.WORKER_CONCURRENCY }
   );
 
+  const cleanupQueue = new Queue(QUEUE_NAMES.CLEANUP, { connection });
+  await cleanupQueue.upsertJobScheduler(
+    "cuplikin-retention-48h",
+    { every: 30 * 60 * 1000 },
+    { name: "retention-cleanup" }
+  );
+
+  const cleanupWorker = new Worker(
+    QUEUE_NAMES.CLEANUP,
+    async () => {
+      return runRetentionCleanupJob({ pool, storage, env, logger });
+    },
+    { connection, concurrency: 1 }
+  );
+
   logger.info(
-    { queues: [QUEUE_NAMES.AI_PIPELINE, QUEUE_NAMES.VIDEO_RENDER] },
+    {
+      queues: [
+        QUEUE_NAMES.AI_PIPELINE,
+        QUEUE_NAMES.VIDEO_RENDER,
+        QUEUE_NAMES.CLEANUP
+      ]
+    },
     "Cuplikin worker aktif"
   );
 
   return {
-    workers: [aiWorker, renderWorker],
+    workers: [aiWorker, renderWorker, cleanupWorker],
     close: async () => {
-      await Promise.all([aiWorker.close(), renderWorker.close()]);
+      await Promise.all([
+        aiWorker.close(),
+        renderWorker.close(),
+        cleanupWorker.close(),
+        cleanupQueue.close()
+      ]);
       await redis.quit();
       await pool.end();
     }

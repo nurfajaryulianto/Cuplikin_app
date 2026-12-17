@@ -19,6 +19,7 @@ import { BullmqQueueService, type QueueService } from "./services/queue.js";
 import { GcsStorageService, type StorageService } from "./services/storage.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerGeminiKeyRoutes } from "./routes/geminiKey.js";
+import { registerJobRoutes } from "./routes/jobs.js";
 import { registerMomentRoutes } from "./routes/moments.js";
 import { registerProjectRoutes } from "./routes/projects.js";
 import { registerRenderRoutes } from "./routes/render.js";
@@ -99,6 +100,11 @@ export async function buildApp(overrides: AppDeps = {}): Promise<FastifyInstance
     env,
     repos,
     storage,
+    queue
+  });
+  await registerJobRoutes(app, {
+    env,
+    repos,
     queue
   });
 

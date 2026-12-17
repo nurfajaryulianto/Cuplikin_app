@@ -97,12 +97,15 @@ export default function InputVideoScreen() {
         return;
       }
 
-      await apiRequest("/uploads/complete", {
+      const done = await apiRequest<{ job: { id: string } }>("/uploads/complete", {
         method: "POST",
         body: JSON.stringify({ projectId })
       });
       setPausedUpload(null);
-      router.replace("/(tabs)/projects");
+      router.replace({
+        pathname: "/jobs/[jobId]",
+        params: { jobId: done.job.id }
+      });
     } catch {
       setPausedUpload({ projectId, uploadUrl });
       setErrorMsg("Upload dijeda/terputus. Dapat dilanjutkan kapan saja.");
@@ -126,7 +129,7 @@ export default function InputVideoScreen() {
 
     if (sourceTab === "drive") {
       try {
-        await apiRequest("/projects", {
+        const res = await apiRequest<{ job: { id: string } }>("/projects", {
           method: "POST",
           body: JSON.stringify({
             title: title.trim() || "Proyek Drive",
@@ -134,7 +137,10 @@ export default function InputVideoScreen() {
             consentAccepted: true
           })
         });
-        router.replace("/(tabs)/projects");
+        router.replace({
+          pathname: "/jobs/[jobId]",
+          params: { jobId: res.job.id }
+        });
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : "Gagal memproses link Drive.");
       }

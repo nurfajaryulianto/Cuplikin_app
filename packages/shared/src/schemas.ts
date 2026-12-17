@@ -211,3 +211,7 @@ export const TranscriptSegmentEditSchema = z
   .refine((d) => d.endSec > d.startSec, {
     message: "endSec harus lebih besar dari startSec"
   });
+
+export const PushTokenRegisterSchema = z.object({
+  expoPushToken: z.string().min(10).max(255)
+});
