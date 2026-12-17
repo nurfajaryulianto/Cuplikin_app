@@ -1,0 +1,85 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cuplikin-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cuplikin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cuplikin_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-cuplikin}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cuplikin} -d ${POSTGRES_DB:-cuplikin}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: cuplikin-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  face-service:
+    build:
+      context: ../apps/face-service
+      dockerfile: Dockerfile
+    container_name: cuplikin-face-service
+    ports:
+      - "8001:8001"
+    volumes:
+      - shared_media:/tmp/cuplikin
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/docker/api.Dockerfile
+    container_name: cuplikin-api
+    env_file:
+      - ../.env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cuplikin}:${POSTGRES_PASSWORD:-cuplikin_dev}@postgres:5432/${POSTGRES_DB:-cuplikin}
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ..
+      dockerfile: infra/docker/worker.Dockerfile
+    container_name: cuplikin-worker
+    env_file:
+      - ../.env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cuplikin}:${POSTGRES_PASSWORD:-cuplikin_dev}@postgres:5432/${POSTGRES_DB:-cuplikin}
+      REDIS_URL: redis://redis:6379
+      FACE_SERVICE_URL: http://face-service:8001
+    volumes:
+      - shared_media:/tmp/cuplikin
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      face-service:
+        condition: service_started
+
+volumes:
+  postgres_data:
+  redis_data:
+  shared_media:

@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Cuplikin App",
+    "slug": "cuplikin-app",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "cuplikin",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "app.cuplikin.mobile"
+    },
+    "android": {
+      "package": "app.cuplikin.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0F17"
+      }
+    },
+    "plugins": [
+      "expo-router"
+    ]
+  }
+}

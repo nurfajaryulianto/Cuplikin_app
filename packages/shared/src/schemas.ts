@@ -1,0 +1,121 @@
+import { z } from "zod";
+import { ALLOWED_VIDEO_MIME_TYPES, LIMITS } from "./constants.js";
+
+export const FramingModeSchema = z.enum([
+  "face_follow",
+  "podcast_2_person",
+  "blur",
+  "color",
+  "center_crop"
+]);
+
+export const SubtitleStylePresetSchema = z.enum([
+  "karaoke_1_line",
+  "karaoke_2_line",
+  "big_word",
+  "box_highlight"
+]);
+
+export const ProjectStatusSchema = z.enum([
+  "uploading",
+  "transcribing",
+  "analyzing",
+  "awaiting_selection",
+  "rendering",
+  "completed",
+  "failed"
+]);
+
+export const JobTypeSchema = z.enum([
+  "ingest",
+  "transcribe",
+  "analyze_moments",
+  "generate_proxy",
+  "render_clip",
+  "extract_brief",
+  "cleanup"
+]);
+
+export const JobStatusSchema = z.enum([
+  "queued",
+  "active",
+  "completed",
+  "failed"
+]);
+
+export const TranscriptWordSchema = z.object({
+  word: z.string().min(1),
+  start: z.number().nonnegative(),
+  end: z.number().nonnegative(),
+  speaker: z.string().optional()
+});
+
+export const GeminiMomentSchema = z
+  .object({
+    start_sec: z.number().nonnegative(),
+    end_sec: z.number().positive(),
+    headline: z.string().min(3).max(120),
+    caption: z.string().min(3).max(500),
+    hashtags: z.array(z.string().min(2)).min(1).max(12),
+    viral_score: z.number().min(0).max(100),
+    reason: z.string().min(3).max(300)
+  })
+  .refine((m) => m.end_sec > m.start_sec, {
+    message: "end_sec harus lebih besar dari start_sec"
+  });
+
+export const GeminiMomentsResponseSchema = z.object({
+  moments: z.array(GeminiMomentSchema)
+});
+
+export const BriefRulesSchema = z.object({
+  durasi_min: z.number().int().min(5).max(180).default(15),
+  durasi_max: z.number().int().min(10).max(180).default(60),
+  rasio: z.string().default("9:16"),
+  teks_wajib: z.array(z.string()).default([]),
+  hashtag_wajib: z.array(z.string()).default([]),
+  mention_wajib: z.array(z.string()).default([]),
+  kata_terlarang: z.array(z.string()).default([]),
+  sumber_wajib: z.string().nullable().default(null),
+  catatan_lain: z.string().nullable().default(null)
+});
+
+export const StyleConfigSchema = z.object({
+  subtitleStyle: SubtitleStylePresetSchema,
+  fontFamily: z.string().default("Inter"),
+  fontSize: z.number().int().min(18).max(96).default(44),
+  primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#FFFFFF"),
+  highlightColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#FACC15"),
+  backgroundColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#111827"),
+  subtitlePosition: z.enum(["bottom", "middle", "top"]).default("bottom"),
+  headlineMode: z.enum(["intro_4s", "full_clip", "none"]).default("intro_4s"),
+  emojiEnabled: z.boolean().default(false),
+  profanityFilterEnabled: z.boolean().default(false)
+});
+
+export const AuthRegisterSchema = z.object({
+  name: z.string().min(2).max(80),
+  email: z.string().email(),
+  password: z.string().min(8).max(128),
+  deviceId: z.string().min(3).max(128)
+});
+
+export const AuthLoginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+  deviceId: z.string().min(3).max(128)
+});
+
+export const GeminiKeyInputSchema = z.object({
+  apiKey: z.string().min(20).max(256).trim()
+});
+
+export const UploadInitSchema = z.object({
+  title: z.string().min(1).max(200),
+  mimeType: z.enum(ALLOWED_VIDEO_MIME_TYPES),
+  sizeBytes: z.number().int().positive().max(LIMITS.MAX_VIDEO_SIZE_BYTES),
+  durationSec: z.number().positive().max(LIMITS.MAX_VIDEO_DURATION_SEC),
+  language: z.string().default("id-ID"),
+  profileId: z.string().uuid().optional(),
+  consentAccepted: z.literal(true)
+});
