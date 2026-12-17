@@ -171,6 +171,14 @@ export async function registerRenderRoutes(
         });
       }
 
+      if (project.sourceType === "youtube_analysis" || !project.sourceUri) {
+        return reply.code(409).send({
+          error: "SOURCE_VIDEO_REQUIRED",
+          message:
+            "Lampirkan file video sumber lewat Galeri atau tautan Google Drive sebelum merender klip 9:16."
+        });
+      }
+
       const activeCount = await repos.jobs.countActiveByUser(userId);
       if (activeCount >= LIMITS.MAX_ACTIVE_JOBS_PER_USER) {
         return reply.code(429).send({

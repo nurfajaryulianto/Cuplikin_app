@@ -44,10 +44,12 @@ export interface GeminiKeyStatus {
   updatedAt: string | null;
 }
 
+export type ProjectSourceType = "upload" | "drive" | "youtube_analysis";
+
 export interface ProjectSummary {
   id: string;
   title: string;
-  sourceType: "upload" | "drive";
+  sourceType: ProjectSourceType;
   status: ProjectStatus;
   durationSec: number | null;
   language: string;

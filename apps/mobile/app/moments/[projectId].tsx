@@ -36,12 +36,29 @@ export default function MomentsScreen() {
   const [autoHeadline, setAutoHeadline] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const projectQuery = useQuery({
+    queryKey: ["project-meta", projectId],
+    enabled: Boolean(projectId),
+    queryFn: () =>
+      apiRequest<{
+        project: {
+          id: string;
+          sourceType: string;
+          sourceUri: string | null;
+        };
+      }>(`/projects/${projectId}`)
+  });
+
   const momentsQuery = useQuery({
     queryKey: ["moments", projectId],
     enabled: Boolean(projectId),
     queryFn: () =>
       apiRequest<{ moments: MomentItem[] }>(`/projects/${projectId}/moments`)
   });
+
+  const needsSourceAttachment =
+    projectQuery.data?.project.sourceType === "youtube_analysis" &&
+    !projectQuery.data.project.sourceUri?.startsWith("gs://");
 
   const toggleMutation = useMutation({
     mutationFn: (input: { id: string; selected: boolean }) =>
@@ -143,6 +160,27 @@ export default function MomentsScreen() {
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <View style={styles.manualBox}>
+            {needsSourceAttachment ? (
+              <View style={styles.attachBanner}>
+                <Text style={styles.attachText}>
+                  Hasil analisis link YouTube siap! Lampirkan file video berizin
+                  lewat Galeri atau Drive untuk mulai render klip 9:16.
+                </Text>
+                <Pressable
+                  style={styles.primarySmallBtn}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/input-video",
+                      params: { attachProjectId: projectId }
+                    })
+                  }
+                >
+                  <Text style={styles.primarySmallText}>
+                    Lampirkan Video (Galeri / Drive)
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
             <Text style={styles.sectionTitle}>Potong Manual (F4)</Text>
             <View style={styles.row}>
               <TextInput
@@ -349,5 +387,15 @@ const styles = StyleSheet.create({
     justifyContent: "center"
   },
   primarySmallText: { color: "#0B0F17", fontWeight: "700" },
-  empty: { color: "#9CA3AF", textAlign: "center", marginTop: 24 }
+  empty: { color: "#9CA3AF", textAlign: "center", marginTop: 24 },
+  attachBanner: {
+    backgroundColor: "#1F2937",
+    borderColor: "#FACC15",
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 12,
+    gap: 10,
+    marginBottom: 4
+  },
+  attachText: { color: "#FDE68A", fontSize: 13, lineHeight: 18 }
 });

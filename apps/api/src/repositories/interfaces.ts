@@ -3,6 +3,7 @@ import type {
   GeminiMoment,
   JobStatus,
   JobType,
+  ProjectSourceType,
   ProjectStatus,
   ProjectSummary,
   StyleConfig,
@@ -45,7 +46,7 @@ export interface ProjectRecord {
   userId: string;
   profileId: string | null;
   title: string;
-  sourceType: "upload" | "drive";
+  sourceType: ProjectSourceType;
   sourceUri: string | null;
   proxyUri: string | null;
   durationSec: number | null;
@@ -170,7 +171,7 @@ export interface ProjectRepository {
     userId: string;
     profileId?: string | null;
     title: string;
-    sourceType: "upload" | "drive";
+    sourceType: ProjectSourceType;
     sourceUri: string | null;
     durationSec?: number | null;
     language: string;
@@ -181,7 +182,12 @@ export interface ProjectRepository {
   listByUser(userId: string): Promise<ProjectSummary[]>;
   updateStatusAndSource(
     projectId: string,
-    patch: Partial<Pick<ProjectRecord, "status" | "sourceUri" | "proxyUri" | "durationSec" | "profileId">>
+    patch: Partial<
+      Pick<
+        ProjectRecord,
+        "status" | "sourceType" | "sourceUri" | "proxyUri" | "durationSec" | "profileId"
+      >
+    >
   ): Promise<ProjectRecord | null>;
   deleteForUser(projectId: string, userId: string): Promise<boolean>;
 }

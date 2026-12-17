@@ -16,7 +16,10 @@ import {
   type TranscriptWord
 } from "@cuplikin/shared";
 import type { WorkerEnv } from "../config/env.js";
-import { selectMomentsWithGemini } from "../ai/geminiClient.js";
+import {
+  selectMomentsFromYouTubeUrlWithGemini,
+  selectMomentsWithGemini
+} from "../ai/geminiClient.js";
 import {
   mergeChunkTranscriptWords,
   transcribeAudioChunkWithGoogleStt
@@ -108,6 +111,57 @@ export async function runAiPipelineJob(ctx: {
         errorMessage
       });
     };
+
+    if (
+      project.sourceType === "youtube_analysis" &&
+      project.sourceUri &&
+      !project.sourceUri.startsWith("gs://")
+    ) {
+      await updateProjectForWorker(pool, project.id, { status: "analyzing" });
+      await emit("active", 35, "Menganalisis video YouTube via Gemini API resmi");
+
+      const params = AnalyzeProjectSchema.parse(payload.data ?? {});
+      const geminiApiKey = await resolveWorkerGeminiKey(
+        pool,
+        project.userId,
+        env
+      );
+
+      const ytMoments = await selectMomentsFromYouTubeUrlWithGemini({
+        apiKey: geminiApiKey,
+        model: env.GEMINI_MODEL,
+        youtubeUrl: project.sourceUri,
+        language: project.language,
+        minDurationSec: params.minDurationSec,
+        maxDurationSec: params.maxDurationSec,
+        targetCount: params.targetCount,
+        niche: project.profileNiche,
+        logger,
+        jobId: payload.jobId
+      });
+
+      const finalMoments = deduplicateOverlappingMoments(
+        ytMoments,
+        LIMITS.MAX_OVERLAP_RATIO,
+        params.targetCount
+      );
+
+      await saveMoments(pool, project.id, finalMoments);
+      await updateProjectForWorker(pool, project.id, {
+        status: "awaiting_selection"
+      });
+      await emit("completed", 100, "Kandidat momen YouTube siap dipilih");
+      await sendPushNotificationToUser({
+        pool,
+        userId: project.userId,
+        title: "Analisis YouTube Selesai!",
+        body: `${finalMoments.length} momen dari "${project.title}" siap ditinjau.`,
+        data: { projectId: project.id, type: "moments_ready" },
+        accessToken: env.EXPO_ACCESS_TOKEN || undefined,
+        logger
+      });
+      return;
+    }
 
     await emit("active", 10, "Mengunduh & memvalidasi video");
 
@@ -205,6 +259,20 @@ export async function runAiPipelineJob(ctx: {
       const fullText = mergedWords.map((w) => w.word).join(" ");
       await saveTranscript(pool, project.id, mergedWords, fullText);
       transcript = { words: mergedWords, fullText };
+    }
+
+    const existingMomentsCheck = payload.data?.preserveMoments
+      ? await pool.query("SELECT 1 FROM moments WHERE project_id = $1 LIMIT 1", [
+          project.id
+        ])
+      : { rows: [] };
+
+    if (existingMomentsCheck.rows.length > 0) {
+      await updateProjectForWorker(pool, project.id, {
+        status: "awaiting_selection"
+      });
+      await emit("completed", 100, "Video sumber siap untuk dirender");
+      return;
     }
 
     // Analyze with Gemini

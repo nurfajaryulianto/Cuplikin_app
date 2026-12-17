@@ -35,5 +35,14 @@ describe("Database initial migration SQL", () => {
     expect(sql).toContain("Karaoke Emas");
     expect(sql).toContain("Satu Kata Besar");
     expect(sql).toContain("Kotak Sorot");
+
+    const ytMigration = await readFile(
+      path.resolve(
+        __dirname,
+        "../../../../infra/db/migrations/003_youtube_analysis_source.sql"
+      ),
+      "utf8"
+    );
+    expect(ytMigration).toContain("youtube_analysis");
   });
 });

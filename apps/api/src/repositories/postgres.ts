@@ -5,6 +5,7 @@ import type {
   GeminiMoment,
   JobStatus,
   JobType,
+  ProjectSourceType,
   ProjectStatus,
   ProjectSummary,
   StyleConfig,
@@ -49,13 +50,19 @@ function mapUser(row: Record<string, unknown>): UserRecord {
   };
 }
 
+function mapSourceType(raw: unknown): ProjectSourceType {
+  if (raw === "drive") return "drive";
+  if (raw === "youtube_analysis") return "youtube_analysis";
+  return "upload";
+}
+
 function mapProject(row: Record<string, unknown>): ProjectRecord {
   return {
     id: String(row.id),
     userId: String(row.user_id),
     profileId: row.profile_id ? String(row.profile_id) : null,
     title: String(row.title),
-    sourceType: row.source_type === "drive" ? "drive" : "upload",
+    sourceType: mapSourceType(row.source_type),
     sourceUri: row.source_uri ? String(row.source_uri) : null,
     proxyUri: row.proxy_uri ? String(row.proxy_uri) : null,
     durationSec: row.duration_sec !== null ? Number(row.duration_sec) : null,
@@ -317,7 +324,7 @@ export function createPostgresRepositories(pool: Pool): AppRepositories {
         return {
           id: String(r.id),
           title: String(r.title),
-          sourceType: r.source_type === "drive" ? "drive" : "upload",
+          sourceType: mapSourceType(r.source_type),
           status: String(r.status) as ProjectStatus,
           durationSec: r.duration_sec !== null ? Number(r.duration_sec) : null,
           language: String(r.language),
@@ -337,6 +344,10 @@ export function createPostgresRepositories(pool: Pool): AppRepositories {
       if (patch.status !== undefined) {
         fields.push(`status = $${idx++}`);
         values.push(patch.status);
+      }
+      if (patch.sourceType !== undefined) {
+        fields.push(`source_type = $${idx++}`);
+        values.push(patch.sourceType);
       }
       if (patch.sourceUri !== undefined) {
         fields.push(`source_uri = $${idx++}`);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildMomentSelectionSystemPrompt,
+  buildYouTubeMomentPrompt,
   parseGeminiMomentsJson
 } from "../ai/geminiClient.js";
 import {
@@ -42,6 +43,15 @@ describe("Fase 2 AI Pipeline units", () => {
     const prompt = buildMomentSelectionSystemPrompt(15, 90, "bisnis UMKM");
     expect(prompt).toContain("15-90 detik");
     expect(prompt).toContain("bisnis UMKM");
+
+    const ytPrompt = buildYouTubeMomentPrompt({
+      language: "id-ID",
+      minDurationSec: 20,
+      maxDurationSec: 60,
+      targetCount: 8
+    });
+    expect(ytPrompt).toContain("20-60 detik");
+    expect(ytPrompt).toContain("Target jumlah kandidat: 8");
   });
 
   it("extracts STT word offsets with chunk offset and merges overlapping chunks", () => {

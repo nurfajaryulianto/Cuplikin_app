@@ -160,6 +160,45 @@ export const DriveProjectCreateSchema = z.object({
   consentAccepted: z.literal(true)
 });
 
+export const YouTubeAnalyzeCreateSchema = z.object({
+  title: z.string().min(1).max(200),
+  youtubeUrl: z.string().url(),
+  language: z.string().default("id-ID"),
+  profileId: z.string().uuid().optional(),
+  minDurationSec: z
+    .number()
+    .int()
+    .min(10)
+    .max(60)
+    .default(LIMITS.CLIP_MIN_DURATION_SEC),
+  maxDurationSec: z
+    .number()
+    .int()
+    .min(20)
+    .max(120)
+    .default(LIMITS.CLIP_MAX_DURATION_SEC),
+  targetCount: z
+    .number()
+    .int()
+    .min(LIMITS.MIN_MOMENTS_CANDIDATES)
+    .max(LIMITS.MAX_MOMENTS_CANDIDATES)
+    .default(10),
+  consentAccepted: z.literal(true)
+});
+
+export const AttachProjectSourceSchema = z.discriminatedUnion("sourceType", [
+  z.object({
+    sourceType: z.literal("upload"),
+    mimeType: z.enum(ALLOWED_VIDEO_MIME_TYPES),
+    sizeBytes: z.number().int().positive().max(LIMITS.MAX_VIDEO_SIZE_BYTES),
+    durationSec: z.number().positive().max(LIMITS.MAX_VIDEO_DURATION_SEC)
+  }),
+  z.object({
+    sourceType: z.literal("drive"),
+    driveUrl: z.string().url()
+  })
+]);
+
 export const AnalyzeProjectSchema = z.object({
   minDurationSec: z.number().int().min(10).max(60).default(LIMITS.CLIP_MIN_DURATION_SEC),
   maxDurationSec: z.number().int().min(20).max(120).default(LIMITS.CLIP_MAX_DURATION_SEC),

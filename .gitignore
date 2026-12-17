@@ -30,7 +30,8 @@ __pycache__/
 *.py[cod]
 .venv/
 
-# Temp media
+# Temp media & archives
 tmp/
 uploads/
 renders/
+*.zip
