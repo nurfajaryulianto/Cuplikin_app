@@ -2,6 +2,7 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: cuplikin-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-cuplikin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cuplikin_dev}
@@ -19,6 +20,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: cuplikin-redis
+    restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     ports:
       - "6379:6379"
@@ -35,6 +37,7 @@ services:
       context: ../apps/face-service
       dockerfile: Dockerfile
     container_name: cuplikin-face-service
+    restart: unless-stopped
     ports:
       - "8001:8001"
     volumes:
@@ -45,6 +48,7 @@ services:
       context: ..
       dockerfile: infra/docker/api.Dockerfile
     container_name: cuplikin-api
+    restart: unless-stopped
     env_file:
       - ../.env
     environment:
@@ -63,6 +67,7 @@ services:
       context: ..
       dockerfile: infra/docker/worker.Dockerfile
     container_name: cuplikin-worker
+    restart: unless-stopped
     env_file:
       - ../.env
     environment:
